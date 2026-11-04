@@ -13,6 +13,9 @@ fn project() {
   mb_publish_include("src/, examples/hello/, examples/gamepad/, docs/, README.md, LICENSE, NOTICE");
   mb_bin("hello", "examples/hello/main.mettle");
   mb_bin("gamepad", "examples/gamepad/main.mettle");
+  mb_on("linux");
+  mb_bin("bench", "bench/bench.mettle");
+  mb_on("");
 }
 
 fn deps() {

@@ -49,3 +49,21 @@ backend, and backends stay small.
 - No libc on Linux: raw system calls only.
 - Every export starts with `window_`, `Window` or `WINDOW_` (Mettle exports
   are global across the whole program).
+
+## Speed
+
+`bench/bench.mettle` (`mbuild build -r`, then `build/linux/release/bench :97`
+with an Xvfb on :97). On the development machine (x86-64, Linux 6.12):
+
+| Path | Result |
+|---|---|
+| Event queue (push, state update, take) | 3.6 million events/s |
+| X11 MotionNotify to WindowEvent | 3.7 million events/s |
+| XKB keymap parse (German, 64 KB) | 0.23 ms |
+| XKB key lookup | 95 million/s |
+| X11 connect (Xvfb, with setup, atoms and extensions) | 0.9 ms |
+| X11 window created and shown | 0.07 ms |
+
+Input arrives at a few thousand events a second at most, so none of these
+paths limits a program. GLFW and SDL were not installed on that machine, so
+there are no side-by-side numbers yet.
