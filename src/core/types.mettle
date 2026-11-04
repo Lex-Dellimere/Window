@@ -222,6 +222,8 @@ export struct WindowSys {
   double_click_us: int64;
   monitors: WindowMonitor*;
   monitor_count: int32;
+  display_name: uint8[128];     // set by window_set_display; empty = from the environment
+  display_len: int64;
 }
 
 export var g_window: WindowSys;
@@ -411,7 +413,6 @@ export fn window_push_event(ev: WindowEvent*) {
         ev->mods = w->mods;
       }
       case WINDOW_EV_MOUSE_MOVE: {
-        if (ev->x == w->mouse_x && ev->y == w->mouse_y && w->hovered) { return; }
         ev->dx = ev->x - w->mouse_x;
         ev->dy = ev->y - w->mouse_y;
         w->mouse_x = ev->x; w->mouse_y = ev->y;

@@ -1,0 +1,87 @@
+// Test helper: runs a private Xvfb so window tests never touch the user's screen.
+// No libc: the display is passed with window_set_display, not through setenv.
+import "std/io";
+import "std/process";
+
+var g_proc: Proc;
+var g_started: bool = false;
+var g_name: uint8[16];
+var g_name_len: int64 = 0;
+
+fn exists(path: string) -> bool {
+  var c: uint8[64];
+  for i: int64 in 0..(int64)path.length { c[i] = path.chars[i]; }
+  c[path.length] = (uint8)0;
+  return syscall(21, &c[0], 0) == 0;      // access(path, F_OK)
+}
+
+export fn xvfb_sleep_ms(ms: int64) {
+  var ts: int64[2];
+  ts[0] = ms / 1000; ts[1] = (ms % 1000) * 1000000;
+  syscall(35, &ts[0], 0);
+}
+
+/// Starts Xvfb on the first free display from :97; returns its name (":97") or "".
+export fn xvfb_start() -> string {
+  var empty: string = "";
+  var n: int32 = 97;
+  while (n < 140) {
+    var sock: string = "/tmp/.X11-unix/X{n}";
+    var lock: string = "/tmp/.X{n}-lock";
+    if (!exists(sock) && !exists(lock)) {
+      var disp: string = ":{n}";
+      var args: string[8] = ["/bin/Xvfb", disp, "-noreset", "-nolisten", "tcp", "-screen", "0", "1024x768x24"];
+      var o: ProcOptions;
+      proc_options_init(&o, args);
+      o.stdout = PROC_NULL;
+      o.stderr = PROC_NULL;
+      if (proc_spawn(&o, &g_proc) != 0) { println("xvfb: cannot start Xvfb"); return empty; }
+      g_started = true;
+      for i in 0..100 {
+        if (exists(sock)) {
+          xvfb_sleep_ms(100);
+          for k: int64 in 0..(int64)disp.length { g_name[k] = disp.chars[k]; }
+          g_name_len = (int64)disp.length;
+          var s: string; s.chars = &g_name[0]; s.length = (uint64)g_name_len;
+          return s;
+        }
+        xvfb_sleep_ms(50);
+      }
+      println("xvfb: display {disp} did not come up");
+      return empty;
+    }
+    n += 1;
+  }
+  return empty;
+}
+
+export fn xvfb_stop() {
+  if (!g_started) { return; }
+  proc_send(&g_proc, PROC_SIGTERM);
+  var st: ProcStatus;
+  proc_wait(&g_proc, &st);
+  g_started = false;
+}
+
+/// Runs a shell command with DISPLAY set to our Xvfb; returns its exit code.
+/// `idle` runs every 10 ms while it waits (to keep answering X requests).
+export fn xvfb_sh(cmd: string, idle: fn() -> void) -> int32 {
+  var disp: string; disp.chars = &g_name[0]; disp.length = (uint64)g_name_len;
+  var full: string = "export DISPLAY=" + disp + "; " + cmd;
+  var argv: string[3] = ["/bin/sh", "-c", full];
+  var o: ProcOptions;
+  proc_options_init(&o, argv);
+  o.stdout = PROC_NULL;
+  o.stderr = PROC_NULL;
+  var p: Proc;
+  if (proc_spawn(&o, &p) != 0) { return -1; }
+  var st: ProcStatus;
+  var waited: int32 = 0;
+  while (proc_try_wait(&p, &st) == 0 && waited < 1000) {
+    if (idle != 0) { idle(); }
+    xvfb_sleep_ms(10);
+    waited = waited + 1;
+  }
+  if (p.done == 0) { proc_send(&p, PROC_SIGKILL); proc_wait(&p, &st); return -1; }
+  return st.code;
+}

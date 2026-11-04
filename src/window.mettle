@@ -46,6 +46,17 @@ export fn window_init_backend(backend: int32) -> bool {
   return true;
 }
 
+/// Names the display to connect to before the first window_create: an X11
+/// display (":1") or a Wayland socket ("wayland-1"). Without it the DISPLAY and
+/// WAYLAND_DISPLAY environment variables are used.
+export fn window_set_display(name: string) {
+  var n: int64 = (int64)name.length;
+  if (n > 127) { n = 127; }
+  for i: int64 in 0..n { g_window.display_name[i] = name.chars[i]; }
+  g_window.display_name[n] = (uint8)0;
+  g_window.display_len = n;
+}
+
 export fn window_init() -> bool { return window_init_backend(WINDOW_BACKEND_AUTO); }
 
 /// Which backend is running (WINDOW_BACKEND_*), or AUTO before window_init.

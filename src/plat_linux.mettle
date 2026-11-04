@@ -3,6 +3,10 @@
 import "std/mem";
 import "core/types.mettle";
 import "headless/headless.mettle";
+import "x11/backend.mettle";
+import "x11/wire.mettle";
+import "x11/select.mettle";
+import "x11/ext.mettle";
 
 // ---------- environment (read from /proc/self/environ; no libc) ----------
 fn read_all(path: string, out_len: int64*) -> uint8* {
@@ -113,57 +117,140 @@ fn env_is(name: string, value: string) -> bool {
   return same;
 }
 
+fn is_x11() -> bool { return g_window.backend == WINDOW_BACKEND_X11; }
+fn is_hl() -> bool { return g_window.backend == WINDOW_BACKEND_HEADLESS; }
+
+fn start_x11() -> bool {
+  var disp: string = window_getenv("DISPLAY");
+  if (g_window.display_len > 0) {
+    if (disp.length > 0) { free(disp.chars); }
+    disp.chars = &g_window.display_name[0];
+    disp.length = (uint64)g_window.display_len;
+  }
+  var xa: string = window_getenv("XAUTHORITY");
+  var home: string = window_getenv("HOME");
+  var ok: bool = disp.length > 0 && window_x11_init(disp, xa, home);
+  if (disp.length == 0) { window_set_error("no display: DISPLAY is not set"); }
+  if (disp.length > 0 && g_window.display_len == 0) { free(disp.chars); }
+  if (xa.length > 0) { free(xa.chars); }
+  if (home.length > 0) { free(home.chars); }
+  return ok;
+}
+
 export fn window_plat_init(backend: int32) -> bool {
   wake_open();
   var b: int32 = backend;
-  if (b == WINDOW_BACKEND_AUTO && env_is("WINDOW_BACKEND", "headless")) { b = WINDOW_BACKEND_HEADLESS; }
-  if (b == WINDOW_BACKEND_AUTO) { b = WINDOW_BACKEND_HEADLESS; }
+  if (b == WINDOW_BACKEND_AUTO) {
+    if (env_is("WINDOW_BACKEND", "headless")) { b = WINDOW_BACKEND_HEADLESS; }
+    else if (env_is("WINDOW_BACKEND", "x11")) { b = WINDOW_BACKEND_X11; }
+  }
   if (b == WINDOW_BACKEND_HEADLESS) { g_window.backend = b; return window_hl_init(); }
+  if (b == WINDOW_BACKEND_X11 || b == WINDOW_BACKEND_AUTO) {
+    if (start_x11()) { g_window.backend = WINDOW_BACKEND_X11; return true; }
+    return false;
+  }
   window_set_error("this backend is not available on Linux");
   return false;
 }
 
 export fn window_plat_shutdown() {
-  if (g_window.backend == WINDOW_BACKEND_HEADLESS) { window_hl_shutdown(); }
+  if (is_hl()) { window_hl_shutdown(); }
+  if (is_x11()) { window_x11_shutdown(); }
   if (g_window.wake_fd >= 0) { syscall(3, g_window.wake_fd); g_window.wake_fd = -1; }
 }
 
-export fn window_plat_refresh_monitors() { window_hl_monitors(); }
-export fn window_plat_create(w: Window*, cfg: WindowConfig*) -> bool { return window_hl_create(w, cfg); }
-export fn window_plat_destroy(w: Window*) { }
+export fn window_plat_refresh_monitors() {
+  if (is_x11()) { window_x11_refresh_monitors(); return; }
+  window_hl_monitors();
+}
+
+export fn window_plat_create(w: Window*, cfg: WindowConfig*) -> bool {
+  if (is_x11()) { return window_x11_create(w, cfg); }
+  return window_hl_create(w, cfg);
+}
+
+export fn window_plat_destroy(w: Window*) {
+  if (is_x11()) { window_x11_destroy(w); }
+}
+
 export fn window_plat_pump(timeout_ms: int32) {
-  if (timeout_ms != 0 && g_window.wake_fd >= 0) {
+  if (is_x11()) {
+    window_x11_pump(timeout_ms, g_window.wake_fd);
+  } else if (timeout_ms != 0 && g_window.wake_fd >= 0) {
     var fds: int64[1];
     fds[0] = g_window.wake_fd;
     window_linux_poll(&fds[0], 1, timeout_ms);
   }
   window_linux_drain_wake();
 }
-export fn window_plat_set_title(w: Window*, title: string) { }
-export fn window_plat_set_size(w: Window*, width: int32, height: int32) { window_hl_resize(w, width, height); }
+
+export fn window_plat_set_title(w: Window*, title: string) { if (is_x11()) { window_x11_set_title(w, title); } }
+export fn window_plat_set_size(w: Window*, width: int32, height: int32) {
+  if (is_x11()) { window_x11_set_size(w, width, height); return; }
+  window_hl_resize(w, width, height);
+}
 export fn window_plat_set_position(w: Window*, x: int32, y: int32) {
+  if (is_x11()) { window_x11_set_position(w, x, y); return; }
   var ev: WindowEvent; ev.kind = WINDOW_EV_MOVE; ev.win = w; ev.x = (float64)x; ev.y = (float64)y; window_push_event(&ev);
 }
-export fn window_plat_set_size_limits(w: Window*, a: int32, b: int32, c: int32, d: int32) { }
+export fn window_plat_set_size_limits(w: Window*, a: int32, b: int32, c: int32, d: int32) {
+  if (is_x11()) { window_x11_set_size_limits(w, a, b, c, d); }
+}
 export fn window_plat_set_visible(w: Window*, on: bool) {
+  if (is_x11()) { window_x11_set_visible(w, on); return; }
   var ev: WindowEvent; ev.win = w; ev.kind = WINDOW_EV_HIDDEN; if (on) { ev.kind = WINDOW_EV_SHOWN; } window_push_event(&ev);
 }
-export fn window_plat_minimize(w: Window*) { var ev: WindowEvent; ev.kind = WINDOW_EV_MINIMIZE; ev.win = w; window_push_event(&ev); }
-export fn window_plat_maximize(w: Window*) { var ev: WindowEvent; ev.kind = WINDOW_EV_MAXIMIZE; ev.win = w; window_push_event(&ev); }
-export fn window_plat_restore(w: Window*) { var ev: WindowEvent; ev.kind = WINDOW_EV_RESTORE; ev.win = w; window_push_event(&ev); }
-export fn window_plat_focus(w: Window*) { var ev: WindowEvent; ev.kind = WINDOW_EV_FOCUS_IN; ev.win = w; window_push_event(&ev); }
-export fn window_plat_attention(w: Window*) { }
-export fn window_plat_set_fullscreen(w: Window*, mode: int32, monitor: int32) { w->fullscreen = mode; }
-export fn window_plat_set_icon(w: Window*, rgba: uint8*, width: int32, height: int32) { }
-export fn window_plat_blit(w: Window*, rgba: uint8*, width: int32, height: int32, stride: int32) -> bool { return true; }
-export fn window_plat_native(w: Window*, out: WindowNative*) -> bool { return false; }
+export fn window_plat_minimize(w: Window*) {
+  if (is_x11()) { window_x11_minimize(w); return; }
+  var ev: WindowEvent; ev.kind = WINDOW_EV_MINIMIZE; ev.win = w; window_push_event(&ev);
+}
+export fn window_plat_maximize(w: Window*) {
+  if (is_x11()) { window_x11_maximize(w); return; }
+  var ev: WindowEvent; ev.kind = WINDOW_EV_MAXIMIZE; ev.win = w; window_push_event(&ev);
+}
+export fn window_plat_restore(w: Window*) {
+  if (is_x11()) { window_x11_restore(w); return; }
+  var ev: WindowEvent; ev.kind = WINDOW_EV_RESTORE; ev.win = w; window_push_event(&ev);
+}
+export fn window_plat_focus(w: Window*) {
+  if (is_x11()) { window_x11_focus(w); return; }
+  var ev: WindowEvent; ev.kind = WINDOW_EV_FOCUS_IN; ev.win = w; window_push_event(&ev);
+}
+export fn window_plat_attention(w: Window*) { if (is_x11()) { window_x11_attention(w); } }
+export fn window_plat_set_fullscreen(w: Window*, mode: int32, monitor: int32) {
+  if (is_x11()) { window_x11_set_fullscreen(w, mode, monitor); return; }
+  w->fullscreen = mode;
+}
+export fn window_plat_set_icon(w: Window*, rgba: uint8*, width: int32, height: int32) {
+  if (is_x11()) { window_x11_set_icon(w, rgba, width, height); }
+}
+export fn window_plat_blit(w: Window*, rgba: uint8*, width: int32, height: int32, stride: int32) -> bool {
+  if (is_x11()) { return window_x11_blit(w, rgba, width, height, stride); }
+  return true;
+}
+export fn window_plat_native(w: Window*, out: WindowNative*) -> bool {
+  if (is_x11()) { return window_x11_native(w, out); }
+  return false;
+}
 export fn window_plat_text_input(w: Window*, on: bool) { }
 export fn window_plat_text_rect(w: Window*, x: int32, y: int32, width: int32, height: int32) { }
 export fn window_plat_warp(w: Window*, x: float64, y: float64) {
+  if (is_x11()) { window_x11_warp(w, x, y); return; }
   var ev: WindowEvent; ev.kind = WINDOW_EV_MOUSE_MOVE; ev.win = w; ev.x = x; ev.y = y; window_push_event(&ev);
 }
-export fn window_plat_set_cursor(w: Window*, shape: int32) { }
-export fn window_plat_set_cursor_image(w: Window*, rgba: uint8*, width: int32, height: int32, hx: int32, hy: int32) -> bool { return true; }
-export fn window_plat_set_cursor_mode(w: Window*, mode: int32, old: int32) { }
-export fn window_plat_clipboard_set(w: Window*, s: uint8*, n: int64) { window_hl_clipboard_set(s, n); }
-export fn window_plat_clipboard_get(w: Window*) -> string { return window_hl_clipboard_get(); }
+export fn window_plat_set_cursor(w: Window*, shape: int32) { if (is_x11()) { window_x11_set_cursor(w, shape); } }
+export fn window_plat_set_cursor_image(w: Window*, rgba: uint8*, width: int32, height: int32, hx: int32, hy: int32) -> bool {
+  if (is_x11()) { return window_x11_set_cursor_image(w, rgba, width, height, hx, hy); }
+  return true;
+}
+export fn window_plat_set_cursor_mode(w: Window*, mode: int32, old: int32) {
+  if (is_x11()) { window_x11_set_cursor_mode(w, mode, old); }
+}
+export fn window_plat_clipboard_set(w: Window*, s: uint8*, n: int64) {
+  if (is_x11()) { window_x11_clipboard_set(s, n); return; }
+  window_hl_clipboard_set(s, n);
+}
+export fn window_plat_clipboard_get(w: Window*) -> string {
+  if (is_x11()) { return window_x11_clipboard_get(); }
+  return window_hl_clipboard_get();
+}
