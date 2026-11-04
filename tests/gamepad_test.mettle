@@ -1,0 +1,106 @@
+// Gamepad tests: a made-up evdev pad fed through a pipe, the Linux default
+// layout, an SDL_GameControllerDB mapping, and unplugging.
+import "std/io";
+import "std/mem";
+import "../src/window.mettle";
+import "../src/gamepad/gamepad.mettle";
+import "../src/gamepad/evdev.mettle";
+
+var g_fail: int32 = 0;
+var g_wfd: int64 = -1;
+var g_p: int32 = -1;
+
+fn check(ok: bool, what: string) {
+  if (!ok) { println("FAIL: {what}"); g_fail = g_fail + 1; }
+}
+
+fn setbit(b: uint8*, code: int64) { b[code >> 3] = (uint8)((int64)b[code >> 3] | ((int64)1 << (code & 7))); }
+
+fn send(ty: int64, code: int64, value: int64) {
+  var e: uint8[48];
+  window_zero(&e[0], 48);
+  window_wr16(&e[0], 16, ty); window_wr16(&e[0], 18, code); window_wr32(&e[0], 20, value);
+  syscall(1, g_wfd, &e[0], 48);           // the event and a SYN_REPORT (all zero)
+}
+
+fn next(kind: int32, ev: WindowEvent*) -> bool {
+  var guard: int32 = 0;
+  while (guard < 100) {
+    guard = guard + 1;
+    if (!window_poll(ev)) { return false; }
+    if (ev->kind == kind && ev->pad == g_p) { return true; }
+  }
+  return false;
+}
+
+fn main() -> int32 {
+  check(window_init_backend(WINDOW_BACKEND_HEADLESS), "init");
+  var caps: WindowEvdevCaps;
+  var keys: int64[11] = [0x130, 0x131, 0x133, 0x134, 0x136, 0x137, 0x13A, 0x13B, 0x13C, 0x13D, 0x13E];
+  for i in 0..11 { setbit(&caps.keys[0], keys[i]); }
+  var axes: int64[8] = [0, 1, 2, 3, 4, 5, 0x10, 0x11];
+  for i in 0..8 {
+    var a: int64 = axes[i];
+    setbit(&caps.abs[0], a);
+    caps.absinfo[a * 6 + 1] = -32768; caps.absinfo[a * 6 + 2] = 32767; caps.absinfo[a * 6 + 4] = 128;
+  }
+  caps.absinfo[2 * 6 + 1] = 0; caps.absinfo[2 * 6 + 2] = 255; caps.absinfo[2 * 6 + 4] = 0;
+  caps.absinfo[5 * 6 + 1] = 0; caps.absinfo[5 * 6 + 2] = 255; caps.absinfo[5 * 6 + 4] = 0;
+  caps.absinfo[0x10 * 6 + 1] = -1; caps.absinfo[0x10 * 6 + 2] = 1;
+  caps.absinfo[0x11 * 6 + 1] = -1; caps.absinfo[0x11 * 6 + 2] = 1;
+  caps.bus = 3; caps.vendor = 0x045E; caps.product = 0x028E; caps.version = 0x0114;
+  var name: string = "Test Pad";
+  for k in 0..8 { caps.name[k] = name.chars[k]; }
+  caps.name_len = 8;
+  var fds: int32[2];
+  check(syscall(293, &fds[0], 0x800 | 0x80000) == 0, "pipe");
+  g_wfd = (int64)fds[1];
+  var before: int32 = window_gamepad_count();
+  var p: int32 = window_evdev_attach((int64)fds[0], -1, &caps);
+  check(p >= 0 && window_gamepad_count() == before + 1, "attached");
+  var ev: WindowEvent;
+  g_p = p;
+  check(next(WINDOW_EV_GAMEPAD_ADDED, &ev), "added event");
+  check(window_gamepad_name(p) == "Test Pad", "name");
+  check(window_gamepad_axis(p, WINDOW_AXIS_LEFT_TRIGGER) == 0.0, "trigger rests at 0");
+  var guid: uint8[33];
+  window_gamepad_guid(p, &guid[0]);
+  var gs: string; gs.chars = &guid[0]; gs.length = 32;
+  check(gs == "030000005e0400008e02000014010000", "SDL GUID {gs}");
+
+  send(1, 0x130, 1);
+  check(next(WINDOW_EV_GAMEPAD_DOWN, &ev) && ev.button == WINDOW_PAD_SOUTH, "south down");
+  check(window_gamepad_button(p, WINDOW_PAD_SOUTH), "south held");
+  send(1, 0x130, 0);
+  check(next(WINDOW_EV_GAMEPAD_UP, &ev) && ev.button == WINDOW_PAD_SOUTH, "south up");
+  send(1, 0x133, 1);
+  check(next(WINDOW_EV_GAMEPAD_DOWN, &ev) && ev.button == WINDOW_PAD_NORTH, "BTN_NORTH is north");
+  send(3, 0, 32767);
+  check(next(WINDOW_EV_GAMEPAD_AXIS, &ev) && ev.axis == WINDOW_AXIS_LEFT_X && ev.value > 0.99, "left x full right");
+  send(3, 0, 60);
+  check(next(WINDOW_EV_GAMEPAD_AXIS, &ev) && ev.value == 0.0, "inside the dead zone is 0");
+  send(3, 5, 255);
+  check(next(WINDOW_EV_GAMEPAD_AXIS, &ev) && ev.axis == WINDOW_AXIS_RIGHT_TRIGGER && ev.value == 1.0, "right trigger");
+  send(3, 0x11, -1);
+  check(next(WINDOW_EV_GAMEPAD_DOWN, &ev) && ev.button == WINDOW_PAD_DPAD_UP, "hat up is dpad up");
+  send(3, 0x11, 0);
+  check(next(WINDOW_EV_GAMEPAD_UP, &ev) && ev.button == WINDOW_PAD_DPAD_UP, "hat centre");
+
+  // A database line swaps a and b (b0 = 0x130, b1 = 0x131 in raw button order).
+  var db: string = "# test\n030000005e0400008e02000014010000,Swapped,a:b1,b:b0,leftx:a0,lefty:a1,platform:Linux,\n0300000000000000000000000000000,Broken,a:b0\n030000005e0400008e02000014010000,Other OS,a:b5,platform:Windows,\n";
+  check(window_gamepad_add_mappings(db) == 1, "one mapping added");
+  send(1, 0x131, 1);
+  check(next(WINDOW_EV_GAMEPAD_DOWN, &ev) && ev.button == WINDOW_PAD_SOUTH, "mapped: BTN_EAST is now south");
+
+  // Malformed mappings never crash.
+  var junk: string = "zz,,,,a:\n0300000000000000000000000000000000,x,a:b999999,b:h9.9,leftx:+a,:,\n";
+  check(window_gamepad_add_mappings(junk) == 0, "junk mapping rejected");
+
+  // Unplug: the pipe closes.
+  syscall(3, g_wfd);
+  check(next(WINDOW_EV_GAMEPAD_REMOVED, &ev) && ev.pad == p, "removed event");
+  check(!window_gamepad_connected(p), "disconnected");
+  window_shutdown();
+  if (g_fail == 0) { println("gamepad: all passed"); }
+  return g_fail;
+}
