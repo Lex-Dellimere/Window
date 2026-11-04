@@ -1,0 +1,76 @@
+// window + Glint: window makes the window and handles input, Glint makes the
+// GL context on it. Runs until closed, or for N frames with --frames N
+// (then prints the centre pixel, for tests).
+import "std/io";
+import "std/conv";
+import "window/window";
+import "glint/glint";
+
+fn main(argc: int32, argv: cstring*) -> int32 {
+  var frames: int32 = -1;
+  if (argc >= 3 && str_from_cstr(argv[1]) == "--frames") { frames = (int32)atoi(argv[2]); }
+
+  var gcfg: GlintConfig = glint_config();
+  var cfg: WindowConfig;
+  window_config_default(&cfg);
+  cfg.title = "window + Glint";
+  cfg.w = 640; cfg.h = 480;
+  // On X11 the window must use a visual the GL driver can draw to.
+  var visual: int64 = 0;
+  var depth: int32 = 0;
+  if (glint_x11_visual(&gcfg, &visual, &depth)) { cfg.gl_visual = visual; cfg.gl_depth = depth; }
+  var win: Window* = window_create(&cfg);
+  if (win == 0) { println("window: {window_error()}"); return 1; }
+
+  var nat: WindowNative;
+  window_native(win, &nat);
+  var handle: int64 = nat.x11_window;
+  if (nat.backend == WINDOW_BACKEND_WIN32) { handle = nat.hwnd; }
+  var ctx: GlintContext* = glint_open_existing(handle, &gcfg);
+  if (ctx == 0) { println("glint: {str_from_cstr(glint_error())}"); return 1; }
+
+  var prog: uint32 = glint_program(
+    "#version 330 core\nlayout (location = 0) in vec2 pos;\nvoid main() {{ gl_Position = vec4(pos, 0.0, 1.0); }\n",
+    "#version 330 core\nout vec4 color;\nvoid main() {{ color = vec4(1.0, 0.5, 0.2, 1.0); }\n");
+  if (prog == 0) { println("glint: {str_from_cstr(glint_error())}"); return 1; }
+  var v: float32[6] = [-0.6, -0.6, 0.6, -0.6, 0.0, 0.7];
+  var vao: uint32 = 0;
+  var vbo: uint32 = 0;
+  glGenVertexArrays(1, &vao);
+  glBindVertexArray(vao);
+  glGenBuffers(1, &vbo);
+  glBindBuffer(GL_ARRAY_BUFFER, vbo);
+  glBufferData(GL_ARRAY_BUFFER, 24, (rawptr)&v[0], GL_STATIC_DRAW);
+  glVertexAttribPointer(0, 2, GL_FLOAT, (uint8)0, 8, (rawptr)0);
+  glEnableVertexAttribArray(0);
+
+  var fw: int32 = 0;
+  var fh: int32 = 0;
+  window_framebuffer_size(win, &fw, &fh);
+  var n: int32 = 0;
+  var ev: WindowEvent;
+  while (!window_should_close(win)) {
+    while (window_poll(&ev)) {
+      if (ev.kind == WINDOW_EV_RESIZE) { fw = ev.fb_w; fh = ev.fb_h; }
+      if (ev.kind == WINDOW_EV_KEY_DOWN && ev.key == WINDOW_KEY_ESCAPE) { window_set_should_close(win, true); }
+    }
+    glViewport(0, 0, fw, fh);
+    glClearColor(0.1, 0.12, 0.15, 1.0);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glUseProgram(prog);
+    glBindVertexArray(vao);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    n = n + 1;
+    if (frames > 0 && n >= frames) {
+      var px: uint8[4];
+      glReadPixels(fw / 2, fh / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, (rawptr)&px[0]);
+      println("centre {px[0]} {px[1]} {px[2]}");
+      break;
+    }
+    glint_swap(ctx);
+  }
+  glint_close(ctx);
+  window_destroy(win);
+  window_shutdown();
+  return 0;
+}

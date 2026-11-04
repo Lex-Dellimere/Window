@@ -3,3 +3,8 @@
 /mettle.deps
 /mbuild.local.mettle
 /mbuild.lock
+/examples/*/build/
+/examples/*/.mbuild/
+/examples/*/mettle.deps
+/examples/*/AGENT.rules
+/examples/*/mbuild.lock
