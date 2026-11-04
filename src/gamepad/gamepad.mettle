@@ -1,0 +1,5 @@
+// gamepad: placeholder until the gamepad module lands.
+export fn window_gamepad_init() { }
+export fn window_gamepad_shutdown() { }
+export fn window_gamepad_pump() { }
+export fn window_gamepad_count() -> int32 { return 0; }
