@@ -1,0 +1,155 @@
+// Fuzz tests: random and mutated input for every parser that reads data from
+// outside the program (X11 setup, X11 events, Wayland messages, uri-lists,
+// UTF-8, gamepad mappings). Passing means: no crash, no hang.
+import "std/io";
+import "std/mem";
+import "../src/window.mettle";
+import "../src/x11/wire.mettle";
+import "../src/x11/backend.mettle";
+import "../src/wayland/wire.mettle";
+import "../src/wayland/backend.mettle";
+
+var g_seed: int64 = 0x5EED;
+
+fn rnd() -> int64 {
+  g_seed = (g_seed * 6364136223846793005 + 1442695040888963407) & 0x7FFFFFFFFFFFFFFF;
+  return g_seed >> 17;
+}
+
+fn fill(b: uint8*, n: int64) { for i: int64 in 0..n { b[i] = (uint8)(rnd() & 255); } }
+
+fn fuzz_x11(rounds: int32) {
+  // Setup replies: random, then a valid-looking header with random tails.
+  var s: uint8* = (uint8*)malloc(4096);
+  for r in 0..rounds {
+    var n: int64 = rnd() % 4096;
+    fill(s, n);
+    if ((r & 1) == 0 && n > 40) { s[0] = (uint8)1; window_wr16(s, 24, rnd() % 64); s[29] = (uint8)(rnd() % 8); }
+    window_x11_parse_setup(s, n);
+  }
+  free(s);
+  // Events, with the connection marked dead so no request leaves.
+  var empty: WindowX11;
+  g_x11 = empty;
+  g_x11.dead = true;
+  g_x11.fd = -1;
+  g_x11.scale = 1.0;
+  g_x11.rq = (uint8*)malloc(2048 * WINDOW_X11_EV_SIZE);
+  g_x11.max_req = 65535;
+  g_x11.min_kc = 8; g_x11.max_kc = 255;
+  g_x11.keymap = (uint8*)malloc(32 + 248 * 4 * 4);
+  fill(g_x11.keymap, 32 + 248 * 16);
+  g_x11.keymap_len = 32 + 248 * 16;
+  g_x11.kspk = 4;
+  g_x11.a_protocols = 300; g_x11.a_delete = 301; g_x11.a_xdnd_enter = 302; g_x11.a_xdnd_position = 303;
+  g_x11.a_xdnd_drop = 304; g_x11.a_xdnd_leave = 305; g_x11.a_state = 306; g_x11.xi_ok = true; g_x11.xi_opcode = 131;
+  g_x11.randr_ok = true; g_x11.randr_event = 89;
+  var w: Window* = new Window;
+  w->scale = 1.0; w->text_input = true;
+  var x: WindowX11Win* = new WindowX11Win;
+  x->xid = 0x400001;
+  w->plat = (rawptr)x;
+  window_link(w);
+  var e: uint8[128];
+  for r in 0..rounds * 4 {
+    fill(&e[0], 128);
+    var code: int64 = rnd() % 40;
+    e[0] = (uint8)code;
+    if ((rnd() & 1) == 0) {
+      // Point the event at our window in whichever field this code uses.
+      window_wr32(&e[0], 4, x->xid); window_wr32(&e[0], 8, x->xid); window_wr32(&e[0], 12, x->xid);
+    }
+    if (code == 33 && (rnd() & 1) == 0) { window_wr32(&e[0], 8, 300 + rnd() % 7); }
+    window_x11_translate(&e[0]);
+    var ev: WindowEvent;
+    while (window_queue_pop(&ev)) { }
+  }
+  for k: int64 in 0..300 { window_x11_keysym(rnd() % 300, rnd() % 65536); }
+  window_unlink(w);
+  free(x);
+  free(w);
+}
+
+fn fuzz_wayland(rounds: int32) {
+  var empty: WindowWl;
+  g_wl = empty;
+  g_wl.dead = true;
+  g_wl.fd = -1;
+  g_wl.rbuf = (uint8*)malloc(65536);
+  g_wl.wbuf = (uint8*)malloc(4160);
+  g_wl.next_id = 2;
+  var w: Window* = new Window;
+  w->scale = 1.0; w->text_input = true; w->w = 100; w->h = 100;
+  var x: WindowWlWin* = new WindowWlWin;
+  w->plat = (rawptr)x;
+  window_link(w);
+  // One object of every kind; surface-like ones belong to the window.
+  var ids: int64[40];
+  for k in 1..38 {
+    var data: rawptr = (rawptr)0;
+    if (k == WL_SURFACE || k == WL_XDG_SURFACE || k == WL_XDG_TOPLEVEL || k == WL_FRACTIONAL || k == WL_ACTIVATION_TOKEN) { data = (rawptr)w; }
+    ids[k] = window_wl_new_id((int32)k, data);
+  }
+  x->surface = ids[WL_SURFACE]; x->xdg_surface = ids[WL_XDG_SURFACE]; x->toplevel = ids[WL_XDG_TOPLEVEL];
+  for r in 0..rounds * 4 {
+    // A message for a random known object, random opcode and random body.
+    var kind: int64 = 1 + rnd() % 37;
+    var size: int64 = 8 + (rnd() % 64) * 4;
+    var buf: uint8* = g_wl.rbuf;
+    fill(buf, size);
+    var obj: int64 = ids[kind];
+    if (kind == 1) { obj = 1; }
+    window_wr32(buf, 0, obj);
+    window_wr32(buf, 4, (size << 16) | (rnd() % 12));
+    // Plausible string lengths now and then.
+    if ((rnd() & 3) == 0 && size > 16) { window_wr32(buf, 8, rnd() % 40); }
+    g_wl.rpos = 0;
+    g_wl.rlen = size;
+    g_wl.dead = false;
+    g_wl.fd = -1;
+    window_wl_dispatch();
+    g_wl.dead = true;
+    var ev: WindowEvent;
+    while (window_queue_pop(&ev)) { }
+  }
+  // Framing: random bytes as a stream.
+  for r in 0..rounds {
+    var n: int64 = rnd() % 4096;
+    fill(g_wl.rbuf, n);
+    g_wl.rpos = 0; g_wl.rlen = n;
+    g_wl.dead = false;
+    var o: int64 = 0; var op: int64 = 0; var b: uint8* = (uint8*)0; var sz: int64 = 0;
+    var guard: int32 = 0;
+    while (guard < 2000 && window_wl_next_message(&o, &op, &b, &sz)) { guard = guard + 1; }
+  }
+  g_wl.dead = true;
+  window_unlink(w);
+}
+
+fn fuzz_text(rounds: int32) {
+  var s: uint8* = (uint8*)malloc(2048);
+  var out: uint8* = (uint8*)malloc(2049);
+  for r in 0..rounds {
+    var n: int64 = rnd() % 2048;
+    fill(s, n);
+    // Bias towards uri-list shapes and UTF-8 lead bytes.
+    for i: int64 in 0..n { if ((rnd() & 7) == 0) { s[i] = (uint8)37; } if ((rnd() & 15) == 0) { s[i] = (uint8)10; } }
+    var m: int64 = window_utf8_valid_prefix(s, n);
+    if (m > n) { println("FAIL: utf8 prefix past the end"); }
+    window_uri_list_to_paths(s, n, out);
+    var t: string; t.chars = s; t.length = (uint64)n;
+    window_gamepad_add_mappings(t);
+  }
+  free(s);
+  free(out);
+}
+
+fn main() -> int32 {
+  window_init_backend(WINDOW_BACKEND_HEADLESS);
+  fuzz_x11(20000);
+  fuzz_wayland(20000);
+  fuzz_text(5000);
+  window_shutdown();
+  println("fuzz: no crash");
+  return 0;
+}

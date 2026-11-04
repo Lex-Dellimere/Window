@@ -357,7 +357,8 @@ fn find_cookie(xauth: string, home: string, num: uint8*, nlen: int64, cookie: ui
 }
 
 // Parses the setup reply. Every offset is checked against the length read.
-fn parse_setup(s: uint8*, n: int64) -> bool {
+/// Parses the connection setup reply (exported for the fuzz tests).
+export fn window_x11_parse_setup(s: uint8*, n: int64) -> bool {
   if (n < 40) { return false; }
   g_x11.id_base = window_rd32(s, 12);
   g_x11.id_mask = window_rd32(s, 16);
@@ -470,7 +471,7 @@ export fn window_x11_connect(display: string, xauth: string, home: string) -> bo
     window_x11_disconnect();
     return false;
   }
-  if (!parse_setup(s, 8 + extra)) { window_set_error("bad X setup reply"); window_x11_disconnect(); return false; }
+  if (!window_x11_parse_setup(s, 8 + extra)) { window_set_error("bad X setup reply"); window_x11_disconnect(); return false; }
   return true;
 }
 

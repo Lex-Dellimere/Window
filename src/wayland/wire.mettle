@@ -83,18 +83,23 @@ var g_srv_kinds: int32[64];
 var g_srv_data: rawptr[64];
 
 // ---------- object table ----------
-fn grow_objs(need: int64) {
-  if (need < g_wl.nobjs) { return; }
+const WL_MAX_OBJS: int64 = 1048576;
+
+fn grow_objs(need: int64) -> bool {
+  if (need < g_wl.nobjs) { return true; }
+  if (need >= WL_MAX_OBJS) { return false; }
   var n: int64 = g_wl.nobjs * 2;
   if (n < 256) { n = 256; }
   while (n <= need) { n = n * 2; }
   var t: WindowWlObj* = (WindowWlObj*)malloc(n * (int64)sizeof(WindowWlObj));
+  if (t == 0) { return false; }
   for i: int64 in 0..n {
     if (i < g_wl.nobjs) { t[i] = g_wl.objs[i]; } else { t[i].kind = WL_NONE; t[i].data = (rawptr)0; }
   }
   if (g_wl.objs != 0) { free(g_wl.objs); }
   g_wl.objs = t;
   g_wl.nobjs = n;
+  return true;
 }
 
 /// A new client object id of the given kind.
@@ -107,7 +112,7 @@ export fn window_wl_new_id(kind: int32, data: rawptr) -> int64 {
     id = g_wl.next_id;
     g_wl.next_id = g_wl.next_id + 1;
   }
-  grow_objs(id);
+  if (!grow_objs(id)) { g_wl.dead = true; return 0; }
   g_wl.objs[id].kind = kind;
   g_wl.objs[id].data = data;
   return id;
@@ -122,11 +127,8 @@ export fn window_wl_server_obj(id: int64, kind: int32, data: rawptr) {
     if (slot < 0) { for i: int64 in 0..64 { if (slot < 0 && g_srv_ids[i] == 0) { slot = i; } } }
     if (slot < 0) { slot = 0; }
     g_srv_ids[slot] = id; g_srv_kinds[slot] = kind; g_srv_data[slot] = data;
-    return;
   }
-  grow_objs(id);
-  g_wl.objs[id].kind = kind;
-  g_wl.objs[id].data = data;
+  // Ids below 0xFF000000 belong to the client: a server that uses one is broken, so ignore it.
 }
 
 fn srv_slot(id: int64) -> int64 {
@@ -187,6 +189,7 @@ export fn window_wl_connect(path: string) -> bool {
   g_wl.rbuf = (uint8*)malloc(WL_RBUF);
   g_wl.wbuf = (uint8*)malloc(4096 + 64);
   grow_objs(256);
+  if (g_wl.objs == 0) { window_wl_disconnect(); return false; }
   g_wl.objs[1].kind = WL_DISPLAY;
   return true;
 }
