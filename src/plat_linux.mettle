@@ -11,6 +11,22 @@ import "wayland/wire.mettle";
 import "wayland/xkb.mettle";
 import "wayland/backend.mettle";
 
+// ---------- time ----------
+/// Monotonic clock in microseconds.
+export fn window_now_us() -> int64 {
+  var ts: int64[2];
+  syscall(228, 1, &ts[0]);                       // clock_gettime(CLOCK_MONOTONIC)
+  return ts[0] * 1000000 + ts[1] / 1000;
+}
+
+/// Sleeps for ms milliseconds.
+export fn window_sleep_ms(ms: int32) {
+  if (ms <= 0) { return; }
+  var ts: int64[2];
+  ts[0] = (int64)ms / 1000; ts[1] = ((int64)ms % 1000) * 1000000;
+  syscall(35, &ts[0], 0);
+}
+
 // ---------- environment (read from /proc/self/environ; no libc) ----------
 fn read_all(path: string, out_len: int64*) -> uint8* {
   var cpath: uint8* = (uint8*)malloc((int64)path.length + 1);

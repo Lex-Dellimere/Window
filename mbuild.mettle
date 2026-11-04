@@ -10,6 +10,9 @@ fn project() {
   mb_meta("license", "Apache-2.0");
   mb_meta("repository", "https://github.com/Lex-Dellimere/Window");
   mb_import_root("src");
+  mb_publish_include("src/, examples/hello/, examples/gamepad/, docs/, README.md, LICENSE, NOTICE");
+  mb_bin("hello", "examples/hello/main.mettle");
+  mb_bin("gamepad", "examples/gamepad/main.mettle");
 }
 
 fn deps() {

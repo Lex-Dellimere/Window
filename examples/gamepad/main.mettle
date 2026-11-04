@@ -1,0 +1,31 @@
+// gamepad: prints gamepads as they connect and every button and stick move.
+// Needs no window (headless backend). --seconds N stops after N seconds.
+import "std/io";
+import "std/conv";
+import "window/window";
+
+fn main(argc: int32, argv: cstring*) -> int32 {
+  var seconds: int64 = -1;
+  if (argc >= 3 && str_from_cstr(argv[1]) == "--seconds") { seconds = (int64)atoi(argv[2]); }
+  if (!window_init_backend(WINDOW_BACKEND_HEADLESS)) { println("{window_error()}"); return 1; }
+  // Pads already plugged in arrive as GAMEPAD_ADDED events too.
+  if (window_gamepad_count() == 0) { println("no gamepads yet; plug one in"); }
+  var end: int64 = window_now_us() + seconds * 1000000;
+  var ev: WindowEvent;
+  while (seconds < 0 || window_now_us() < end) {
+    if (!window_wait(&ev, 100)) { continue; }
+    switch (ev.kind) {
+      case WINDOW_EV_GAMEPAD_ADDED: { println("added pad {ev.pad}: {window_gamepad_name(ev.pad)}"); }
+      case WINDOW_EV_GAMEPAD_REMOVED: { println("removed pad {ev.pad}"); }
+      case WINDOW_EV_GAMEPAD_DOWN: {
+        println("pad {ev.pad} button {ev.button} down");
+        if (ev.button == WINDOW_PAD_SOUTH) { window_gamepad_rumble(ev.pad, 0.5, 0.5, 150); }
+      }
+      case WINDOW_EV_GAMEPAD_UP: { println("pad {ev.pad} button {ev.button} up"); }
+      case WINDOW_EV_GAMEPAD_AXIS: { println("pad {ev.pad} axis {ev.axis} = {ev.value}"); }
+      default: { }
+    }
+  }
+  window_shutdown();
+  return 0;
+}

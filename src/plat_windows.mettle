@@ -1,0 +1,60 @@
+// plat_windows: until the Win32 backend lands, Windows has the headless
+// backend only (windows in memory, events from window_inject).
+import "std/mem";
+import "std/thread";
+import "std/bench";
+import "core/types.mettle";
+import "headless/headless.mettle";
+
+/// Monotonic clock in microseconds.
+export fn window_now_us() -> int64 { return bench_time_us(); }
+
+/// Sleeps for ms milliseconds.
+export fn window_sleep_ms(ms: int32) { if (ms > 0) { thread_sleep_ms((uint32)ms); } }
+
+export fn window_plat_init(backend: int32) -> bool {
+  if (backend != WINDOW_BACKEND_AUTO && backend != WINDOW_BACKEND_HEADLESS) {
+    window_set_error("only the headless backend is available on Windows so far");
+    return false;
+  }
+  g_window.backend = WINDOW_BACKEND_HEADLESS;
+  return window_hl_init();
+}
+export fn window_plat_shutdown() { window_hl_shutdown(); }
+export fn window_plat_wake() { }
+export fn window_plat_refresh_monitors() { window_hl_monitors(); }
+export fn window_plat_create(w: Window*, cfg: WindowConfig*) -> bool { return window_hl_create(w, cfg); }
+export fn window_plat_destroy(w: Window*) { }
+export fn window_plat_pump(timeout_ms: int32) {
+  if (timeout_ms > 0) { thread_sleep_ms((uint32)timeout_ms); }
+  if (timeout_ms < 0) { thread_sleep_ms(10); }
+}
+export fn window_plat_set_title(w: Window*, title: string) { }
+export fn window_plat_set_size(w: Window*, width: int32, height: int32) { window_hl_resize(w, width, height); }
+export fn window_plat_set_position(w: Window*, x: int32, y: int32) {
+  var ev: WindowEvent; ev.kind = WINDOW_EV_MOVE; ev.win = w; ev.x = (float64)x; ev.y = (float64)y; window_push_event(&ev);
+}
+export fn window_plat_set_size_limits(w: Window*, a: int32, b: int32, c: int32, d: int32) { }
+export fn window_plat_set_visible(w: Window*, on: bool) {
+  var ev: WindowEvent; ev.win = w; ev.kind = WINDOW_EV_HIDDEN; if (on) { ev.kind = WINDOW_EV_SHOWN; } window_push_event(&ev);
+}
+export fn window_plat_minimize(w: Window*) { var ev: WindowEvent; ev.kind = WINDOW_EV_MINIMIZE; ev.win = w; window_push_event(&ev); }
+export fn window_plat_maximize(w: Window*) { var ev: WindowEvent; ev.kind = WINDOW_EV_MAXIMIZE; ev.win = w; window_push_event(&ev); }
+export fn window_plat_restore(w: Window*) { var ev: WindowEvent; ev.kind = WINDOW_EV_RESTORE; ev.win = w; window_push_event(&ev); }
+export fn window_plat_focus(w: Window*) { var ev: WindowEvent; ev.kind = WINDOW_EV_FOCUS_IN; ev.win = w; window_push_event(&ev); }
+export fn window_plat_attention(w: Window*) { }
+export fn window_plat_set_fullscreen(w: Window*, mode: int32, monitor: int32) { w->fullscreen = mode; }
+export fn window_plat_set_icon(w: Window*, rgba: uint8*, width: int32, height: int32) { }
+export fn window_plat_blit(w: Window*, rgba: uint8*, width: int32, height: int32, stride: int32) -> bool { return true; }
+export fn window_plat_native(w: Window*, out: WindowNative*) -> bool { return false; }
+export fn window_plat_text_input(w: Window*, on: bool) { }
+export fn window_plat_text_rect(w: Window*, x: int32, y: int32, width: int32, height: int32) { }
+export fn window_plat_warp(w: Window*, x: float64, y: float64) {
+  var ev: WindowEvent; ev.kind = WINDOW_EV_MOUSE_MOVE; ev.win = w; ev.x = x; ev.y = y; window_push_event(&ev);
+}
+export fn window_plat_set_cursor(w: Window*, shape: int32) { }
+export fn window_plat_set_cursor_image(w: Window*, rgba: uint8*, width: int32, height: int32, hx: int32, hy: int32) -> bool { return true; }
+export fn window_plat_set_cursor_mode(w: Window*, mode: int32, old: int32) { }
+export fn window_plat_clipboard_set(w: Window*, s: uint8*, n: int64) { window_hl_clipboard_set(s, n); }
+export fn window_plat_clipboard_get(w: Window*) -> string { return window_hl_clipboard_get(); }
+

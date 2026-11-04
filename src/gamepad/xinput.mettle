@@ -1,0 +1,8 @@
+// gamepad/xinput: Windows gamepads come with the Win32 backend; none until then.
+
+export fn window_pad_platform_name() -> string { return "Windows"; }
+export fn window_pad_plat_init() { }
+export fn window_pad_plat_shutdown() { }
+export fn window_pad_plat_pump() { }
+export fn window_pad_plat_rumble(i: int32, low: float32, high: float32, ms: int32) -> bool { return false; }
+export fn window_gamepad_default_map(pad: WindowGamepad*) { }

@@ -244,14 +244,6 @@ export fn window_error() -> string {
   return s;
 }
 
-// ---------- time ----------
-/// Monotonic clock in microseconds.
-export fn window_now_us() -> int64 {
-  var ts: int64[2];
-  syscall(228, 1, &ts[0]);
-  return ts[0] * 1000000 + ts[1] / 1000;
-}
-
 // ---------- UTF-8 ----------
 /// Writes code point cp as UTF-8 at out; returns the byte count (0 for an invalid point).
 export fn window_utf8_encode(cp: uint32, out: uint8*) -> int32 {
