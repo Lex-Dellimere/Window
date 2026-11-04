@@ -1,0 +1,16 @@
+// mbuild.mettle: the project file for window. `mbuild help` lists its commands.
+//
+// Layout: src/window.mettle is the facade; backends sit in src/<area>/.
+// Tests: tests/<name>_test.mettle, run with `mbuild test` and `mbuild test -r`.
+import "mbuild/api";
+
+fn project() {
+  mb_package("window", "0.1.0");
+  mb_meta("description", "windows and input for Mettle: X11, Wayland and Win32 windows, keyboard, mouse, gamepad, clipboard, drag and drop");
+  mb_meta("license", "Apache-2.0");
+  mb_meta("repository", "https://github.com/Lex-Dellimere/Window");
+  mb_import_root("src");
+}
+
+fn deps() {
+}
