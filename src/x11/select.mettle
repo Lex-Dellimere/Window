@@ -358,52 +358,6 @@ export fn window_x11_dnd_message(w: Window*, e: uint8*) {
   }
 }
 
-fn hexval(c: int64) -> int64 {
-  if (c >= 48 && c <= 57) { return c - 48; }
-  if (c >= 65 && c <= 70) { return c - 55; }
-  if (c >= 97 && c <= 102) { return c - 87; }
-  return -1;
-}
-
-/// Turns a text/uri-list (RFC 2483) into local paths, one per line; non-file
-/// URIs are kept as they are. Returns the output length (out has room for n + 1).
-export fn window_uri_list_to_paths(s: uint8*, n: int64, out: uint8*) -> int64 {
-  var o: int64 = 0;
-  var i: int64 = 0;
-  while (i < n) {
-    var j: int64 = i;
-    while (j < n && s[j] != (uint8)10 && s[j] != (uint8)13) { j = j + 1; }
-    var a: int64 = i;
-    var b: int64 = j;
-    i = j;
-    while (i < n && (s[i] == (uint8)10 || s[i] == (uint8)13)) { i = i + 1; }
-    if (b <= a || s[a] == (uint8)35) { continue; }      // empty or a # comment
-    var file: bool = b - a >= 7 && s[a] == (uint8)102 && s[a + 1] == (uint8)105 && s[a + 2] == (uint8)108 && s[a + 3] == (uint8)101 && s[a + 4] == (uint8)58;
-    if (file) {
-      a = a + 5;                                         // "file:"
-      if (b - a >= 2 && s[a] == (uint8)47 && s[a + 1] == (uint8)47) {
-        a = a + 2;                                       // "//host"
-        while (a < b && s[a] != (uint8)47) { a = a + 1; }
-      }
-    }
-    if (o > 0) { out[o] = (uint8)10; o = o + 1; }
-    var k: int64 = a;
-    while (k < b) {
-      var c: int64 = (int64)s[k];
-      if (file && c == 37 && k + 2 < b && hexval((int64)s[k + 1]) >= 0 && hexval((int64)s[k + 2]) >= 0) {
-        out[o] = (uint8)(hexval((int64)s[k + 1]) * 16 + hexval((int64)s[k + 2]));
-        k = k + 3;
-      } else {
-        out[o] = (uint8)c;
-        k = k + 1;
-      }
-      o = o + 1;
-    }
-  }
-  out[o] = (uint8)0;
-  return o;
-}
-
 // The XdndSelection data arrived (SelectionNotify for our drop).
 fn dnd_data(e: uint8*) {
   var w: Window* = g_dnd_win;

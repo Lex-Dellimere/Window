@@ -11,8 +11,6 @@ const X_RBUF = 65536;
 const X_RQCAP = 2048;            // parked event packets
 export const WINDOW_X11_EV_SIZE = 128;  // bytes kept per parked event (GenericEvent bodies are cut there)
 
-export struct WindowBytes { data: uint8*; len: int64; }
-
 /// The connection. One per process (g_x11).
 export struct WindowX11 {
   fd: int64;
