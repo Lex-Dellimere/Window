@@ -8,9 +8,9 @@ apps (sleep until something happens), and it gives out the native handles a
 graphics library needs: [Glint](https://github.com/Lex-Dellimere/Glint) makes
 OpenGL contexts on its windows.
 
-There is no C and no system library underneath on Linux. The X11 and Wayland
+There is no C and no system library underneath on Linux: the X11 and Wayland
 clients speak the protocols directly over Unix sockets, and gamepads are read
-from the kernel's evdev interface.
+from the kernel's evdev interface. On Windows it calls the Win32 API directly.
 
 ```mettle
 import "window/window";
@@ -37,25 +37,23 @@ fn main() -> int32 {
 
 ## What it does
 
-| | X11 | Wayland | Headless |
-|---|---|---|---|
-| Windows: title, size, limits, show / hide, focus, attention | yes | yes (no positions: Wayland has none) | yes |
-| Minimize, maximize, restore, borderless fullscreen per monitor | yes (EWMH, or by hand without a window manager) | yes | state only |
-| Monitors: position, size, work area, refresh, physical size, scale | yes (RandR) | yes (wl_output) | one fake monitor |
-| HiDPI: logical vs pixel size, scale changes | Xft.dpi | integer and fractional scale | - |
-| Keyboard: physical and layout keys, modifiers, repeat flag | yes (XKB detectable repeat) | yes (own XKB keymap reader, client-side repeat) | injected |
-| Text: UTF-8, dead keys | yes | yes | injected |
-| Input method (IME) with pre-edit text | not yet | yes (text-input-v3) | - |
-| Mouse: buttons, double clicks, wheel, enter / leave | yes | yes | injected |
-| Cursors: standard shapes, RGBA image, hidden | yes (cursor font, RENDER) | yes (cursor-shape-v1, shm) | - |
-| Pointer lock with raw motion, confine | yes (XInput 2) | yes (pointer-constraints, relative-pointer) | - |
-| Clipboard (UTF-8 text) | yes (ICCCM, INCR receive) | yes | in memory |
-| Drag and drop in (files, text) | yes (XDND 5) | yes | - |
-| Software drawing (`window_blit`) | yes (PutImage) | yes (wl_shm) | accepted |
-| OpenGL through Glint | yes | not yet (see [docs/glint.md](docs/glint.md)) | - |
-| Gamepads with hotplug and rumble | evdev (Linux) | evdev (Linux) | evdev (Linux) |
-
-Windows (Win32 with XInput) is planned next.
+| | X11 | Wayland | Win32 | Headless |
+|---|---|---|---|---|
+| Windows: title, size, limits, show / hide, focus, attention | yes | yes (no positions: Wayland has none) | yes | yes |
+| Minimize, maximize, restore, borderless fullscreen per monitor | yes (EWMH, or by hand without a window manager) | yes | yes | state only |
+| Monitors: position, size, work area, refresh, scale | yes (RandR) | yes (wl_output) | yes | one fake monitor |
+| HiDPI: logical vs pixel size, scale changes | Xft.dpi | integer and fractional scale | per-monitor v2 | - |
+| Keyboard: physical and layout keys, modifiers, repeat flag | yes (XKB detectable repeat) | yes (own XKB keymap reader, client-side repeat) | yes | injected |
+| Text: UTF-8, dead keys | yes | yes | yes | injected |
+| Input method (IME) with pre-edit text | not yet | yes (text-input-v3) | yes (IMM32) | - |
+| Mouse: buttons, double clicks, wheel, enter / leave | yes | yes | yes | injected |
+| Cursors: standard shapes, RGBA image, hidden | yes (cursor font, RENDER) | yes (cursor-shape-v1, shm) | yes | - |
+| Pointer lock with raw motion, confine | yes (XInput 2) | yes (pointer-constraints, relative-pointer) | yes (raw input) | - |
+| Clipboard (UTF-8 text) | yes (ICCCM, INCR receive) | yes | yes | in memory |
+| Drag and drop in (files, text) | yes (XDND 5) | yes | not yet | - |
+| Software drawing (`window_blit`) | yes (PutImage) | yes (wl_shm) | yes (GDI) | accepted |
+| OpenGL through Glint | yes | through XWayland (see [docs/glint.md](docs/glint.md)) | yes (WGL) | - |
+| Gamepads with hotplug and rumble | evdev | evdev | XInput | evdev on Linux |
 
 ## Build and test
 
@@ -73,7 +71,9 @@ mbuild test -r
 
 The tests start their own Xvfb (from display :97 up) and their own small
 Wayland compositor, so they never touch your screen. They need `Xvfb`; the
-clipboard test also uses `xclip` when it is there.
+clipboard test also uses `xclip` when it is there. `mbuild wintest` runs the
+same tests as Windows programs under wine (set `MBUILD_METTLE_WINDOWS` to a
+Windows build of the Mettle compiler).
 
 Examples: `build/linux/debug/hello` (a window drawn in software that prints
 every event), `build/linux/debug/gamepad` (prints gamepad input) and

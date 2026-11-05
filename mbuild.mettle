@@ -15,8 +15,18 @@ fn project() {
   mb_bin("gamepad", "examples/gamepad/main.mettle");
   mb_on("linux");
   mb_bin("bench", "bench/bench.mettle");
+  mb_on("windows");
+  mb_link_libs("user32, gdi32, imm32");     // shcore and XInput load at run time
   mb_on("");
 }
 
 fn deps() {
+}
+
+// wintest: run the tests as Windows programs under wine on a private Xvfb,
+// so nothing opens on your screen. Needs MBUILD_METTLE_WINDOWS.
+fn cmd_wintest(a: MbArgs*) -> int32 {
+  var r: string = "";
+  if (mb_flag(a, "-r")) { r = " -r"; }
+  return mb_sh("D=136; while [ -e /tmp/.X11-unix/X$D ] || [ -e /tmp/.X$D-lock ]; do D=$((D+1)); done; Xvfb :$D -noreset -nolisten tcp -screen 0 1024x768x24 >/dev/null 2>&1 & XP=$!; sleep 1; DISPLAY=:$D WINEDEBUG=-all \"$MBUILD_EXE\" test -t windows --force" + r + "; S=$?; kill $XP; exit $S");
 }

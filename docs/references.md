@@ -21,6 +21,8 @@
 | Linux input | Linux kernel Documentation/input: input.rst, event-codes.rst, gamepad.rst, ff.rst |
 | Gamepad mappings | SDL_GameControllerDB mapping format |
 | File lists in drops | RFC 2483 (text/uri-list), RFC 8089 (file URIs) |
+| Windows | Win32 API documentation (learn.microsoft.com): window procedures, keyboard and mouse input, raw input, High DPI, Input Method Manager, clipboard, XInput |
+| Scancodes on Windows | Keyboard Scan Code Specification (Microsoft), set 1 |
 
 ## References studied
 
@@ -45,6 +47,10 @@ own, Apache-2.0.
 | Z/RZ as triggers when RX exists, else as the right stick | SDL3, the Linux gamepad specification |
 | Automatic key types for keys without a type, Caps Lock capitalization | libxkbcommon |
 | Client-side key repeat on Wayland with the compositor's rate | GLFW, SDL3, winit |
+| Dropping the fake Left Ctrl that comes with AltGr; a key-down for Print Screen | GLFW (win32_window.c) |
+| Per-monitor DPI v2 with WM_DPICHANGED's suggested rectangle | GLFW, SDL3, winit |
+| Win32 window procedure, UTF-16 conversion, DIB drawing | MythicUI (`mythic_plat_win32.mettle`) |
+| XInput dead zones (7849 / 8689) and trigger threshold (30) | XInput documentation, SDL3 |
 
 ## Tests that check against real implementations
 

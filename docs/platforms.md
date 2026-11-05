@@ -68,5 +68,30 @@ Gamepads still work on Linux.
 
 ## Windows
 
-Planned: a Win32 backend (per-monitor DPI v2, raw input, IME through IMM32,
-OLE drag and drop) and XInput gamepads.
+The Win32 API from user32, gdi32 and imm32, plus shcore and XInput loaded at
+run time (so the program still starts where they are missing).
+
+- The process asks for per-monitor DPI awareness v2 (falling back to the
+  older calls). Windows report logical sizes like the other backends, follow
+  WM_DPICHANGED when dragged between monitors, and size limits are logical.
+- Keys: the physical key comes from the scancode (set 1, with the E0 flag),
+  the layout key from the virtual-key code, and for punctuation from what the
+  layout types (MapVirtualKey). The fake Left Ctrl that comes with AltGr is
+  dropped, and Print Screen gets the key-down Windows leaves out.
+- Text: WM_CHAR with surrogate pairs joined; dead keys are composed by
+  Windows. The IME goes through IMM32: pre-edit text with its cursor, the
+  result as text, and the candidate window placed by `window_text_input_rect`.
+- `WINDOW_CURSOR_LOCKED` clips the cursor to the window, hides it and reads
+  raw mouse motion (WM_INPUT).
+- Monitors: EnumDisplayMonitors, with refresh rates from EnumDisplaySettings
+  and scale from GetDpiForMonitor.
+- The window class has CS_OWNDC, so Glint can make a WGL context on it.
+- Gamepads: XInput 1.4 (or 9.1.0), four pads, with rumble.
+
+Not yet: drag and drop (it needs shell32 or OLE), transparent windows,
+exclusive video-mode changes.
+
+Testing: `mbuild wintest` runs the tests as Windows programs under wine on a
+private Xvfb. The debug build passes there; the release build under wine and
+a real Windows machine have not been checked yet, and wine is not Windows, so
+treat the Win32 backend as needing a run on real Windows before relying on it.

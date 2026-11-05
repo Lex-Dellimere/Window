@@ -1,0 +1,26 @@
+// Runs the examples: hello for a few frames on a private Xvfb, and the
+// gamepad monitor for a moment. Skips any example that is not built.
+import "std/io";
+import "../xvfb.mettle";
+
+fn exists(path: string) -> bool {
+  var c: uint8[128];
+  for i: int64 in 0..(int64)path.length { c[i] = path.chars[i]; }
+  c[path.length] = (uint8)0;
+  return syscall(21, &c[0], 0) == 0;
+}
+
+fn nothing() { }
+
+export fn test_main(argc: int32, argv: cstring*) -> int32 {
+  var fail: int32 = 0;
+  var dir: string = "build/linux/debug";
+  if (!exists(dir + "/hello")) { dir = "build/linux/release"; }
+  if (!exists(dir + "/hello")) { println("examples: not built, skipped"); return 0; }
+  var disp: string = xvfb_start();
+  if (disp.length == 0) { println("examples: no Xvfb, skipped"); return 0; }
+  if (xvfb_sh(dir + "/hello --frames 10 | grep -q bye", &nothing) != 0) { println("FAIL: hello"); fail = fail + 1; }
+  if (xvfb_sh(dir + "/gamepad --seconds 1 > /dev/null", &nothing) != 0) { println("FAIL: gamepad"); fail = fail + 1; }
+  xvfb_stop();
+  return fail;
+}

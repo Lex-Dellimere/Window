@@ -1,0 +1,236 @@
+// X11 backend tests on a private Xvfb. Input is real: it goes through the
+// server via the XTEST extension, so key and pointer handling are tested end
+// to end. The clipboard is checked against xclip, another X client.
+import "std/io";
+import "std/mem";
+import "../../src/window.mettle";
+import "../../src/x11/wire.mettle";
+import "../xvfb.mettle";
+
+var g_fail: int32 = 0;
+var g_xtest: int64 = 0;
+
+fn check(ok: bool, what: string) {
+  if (!ok) { println("FAIL: {what}"); g_fail = g_fail + 1; }
+}
+
+// Waits up to ms for an event of `kind` for window w; other events are dropped.
+fn wait_kind(w: Window*, kind: int32, ms: int32, out: WindowEvent*) -> bool {
+  var deadline: int64 = window_now_us() + (int64)ms * 1000;
+  var ev: WindowEvent;
+  while (window_now_us() < deadline) {
+    if (window_wait(&ev, 50)) {
+      if (ev.kind == kind && (w == 0 || ev.win == w)) { *out = ev; return true; }
+    }
+  }
+  return false;
+}
+
+fn pump_once() { var ev: WindowEvent; while (window_poll(&ev)) { } }
+fn xvfb_sh_p(cmd: string) -> int32 { return xvfb_sh(cmd, &pump_once); }
+
+fn drain(ms: int32) {
+  var ev: WindowEvent;
+  var deadline: int64 = window_now_us() + (int64)ms * 1000;
+  while (window_now_us() < deadline) { window_wait(&ev, 10); }
+}
+
+// XTEST FakeInput: type 2/3 key press/release, 4/5 button, 6 motion.
+fn fake(kind: int64, detail: int64, x: int64, y: int64) {
+  var r: uint8[36];
+  window_x11_req(&r[0], g_xtest, 2, 36);
+  r[4] = (uint8)kind; r[5] = (uint8)detail;
+  window_wr32(&r[0], 12, g_x11.root);
+  window_wr16(&r[0], 24, x); window_wr16(&r[0], 26, y);
+  window_x11_send(&r[0], 36);
+  window_x11_sync();
+}
+
+fn get_text_prop(xid: int64, prop: int64) -> string {
+  var b: WindowBytes; var ty: int64 = 0; var fmt: int64 = 0;
+  var empty: string = "";
+  if (!window_x11_get_property(xid, prop, false, &b, &ty, &fmt)) { return empty; }
+  var s: string; s.chars = b.data; s.length = (uint64)b.len;
+  return s;
+}
+
+// Reads one pixel of a window with GetImage (ZPixmap) as 0xRRGGBB.
+fn pixel(xid: int64, x: int64, y: int64) -> int64 {
+  var r: uint8[20];
+  window_x11_req(&r[0], 73, 2, 20);
+  window_wr32(&r[0], 4, xid);
+  window_wr16(&r[0], 8, x); window_wr16(&r[0], 10, y); window_wr16(&r[0], 12, 1); window_wr16(&r[0], 14, 1);
+  window_wr32(&r[0], 16, 0xFFFFFFFF);
+  var p: uint8* = window_x11_wait_reply(window_x11_send(&r[0], 20));
+  if (p == 0) { return -1; }
+  var v: int64 = window_rd32(p, 32) & 0xFFFFFF;
+  free(p);
+  return v;
+}
+
+export fn test_main(argc: int32, argv: cstring*) -> int32 {
+  var disp: string = xvfb_start();
+  if (disp.length == 0) { println("x11: no Xvfb, skipped"); return 0; }
+  window_set_display(disp);
+  check(window_init_backend(WINDOW_BACKEND_X11), "connect to Xvfb: {window_error()}");
+  if (g_fail > 0) { xvfb_stop(); return 1; }
+  var ev_base: int64 = 0;
+  g_xtest = window_x11_query_extension("XTEST", &ev_base);
+  check(g_xtest != 0, "XTEST present");
+
+  // monitors
+  check(window_monitor_count() >= 1, "at least one monitor");
+  var m: WindowMonitor;
+  check(window_monitor(0, &m) && m.w == 1024 && m.h == 768, "monitor is 1024x768");
+  check(m.primary, "a primary monitor");
+
+  // create
+  var cfg: WindowConfig;
+  window_config_default(&cfg);
+  cfg.title = "x11 test ✓";
+  cfg.w = 320; cfg.h = 240; cfg.x = 50; cfg.y = 60;
+  var w: Window* = window_create(&cfg);
+  check(w != 0, "create: {window_error()}");
+  if (w == 0) { xvfb_stop(); return 1; }
+  var ev: WindowEvent;
+  check(wait_kind(w, WINDOW_EV_REDRAW, 2000, &ev), "first redraw");
+  check(window_visible(w), "visible");
+  var nat: WindowNative;
+  check(window_native(w, &nat) && nat.x11_window != 0 && nat.backend == WINDOW_BACKEND_X11, "native handles");
+  check(nat.display_name[0] == (uint8)58, "display name in native handles");
+  var title: string = get_text_prop(nat.x11_window, g_x11.a_net_wm_name);
+  check(title == "x11 test ✓", "_NET_WM_NAME is the UTF-8 title");
+  if (title.length > 0) { free(title.chars); }
+  var px: int32 = 0; var py: int32 = 0;
+  window_position(w, &px, &py);
+  check(px == 50 && py == 60, "position {px},{py}");
+
+  // resize
+  window_set_size(w, 400, 300);
+  check(wait_kind(w, WINDOW_EV_RESIZE, 2000, &ev) && ev.w == 400 && ev.h == 300, "resize event");
+  var fw: int32 = 0; var fh: int32 = 0;
+  window_framebuffer_size(w, &fw, &fh);
+  check(fw == 400 && fh == 300, "framebuffer size");
+  window_set_position(w, 100, 120);
+  check(wait_kind(w, WINDOW_EV_MOVE, 2000, &ev) && ev.x == 100.0 && ev.y == 120.0, "move event");
+
+  // pointer: enter, move, click, scroll
+  window_focus(w);
+  drain(100);
+  fake(6, 0, 150, 170);
+  check(wait_kind(w, WINDOW_EV_MOUSE_MOVE, 1000, &ev) && ev.x == 50.0 && ev.y == 50.0, "mouse move at 50,50");
+  check(window_hovered(w), "hovered");
+  fake(4, 1, 0, 0);
+  check(wait_kind(w, WINDOW_EV_MOUSE_DOWN, 1000, &ev) && ev.button == WINDOW_BUTTON_LEFT && ev.clicks == 1, "left down");
+  check(window_mouse_down(w, WINDOW_BUTTON_LEFT), "left held");
+  fake(5, 1, 0, 0);
+  check(wait_kind(w, WINDOW_EV_MOUSE_UP, 1000, &ev), "left up");
+  fake(4, 1, 0, 0); fake(5, 1, 0, 0);
+  check(wait_kind(w, WINDOW_EV_MOUSE_DOWN, 1000, &ev) && ev.clicks == 2, "double click");
+  fake(4, 5, 0, 0); fake(5, 5, 0, 0);
+  check(wait_kind(w, WINDOW_EV_SCROLL, 1000, &ev) && ev.dy == -1.0, "scroll down");
+  fake(4, 3, 0, 0);
+  check(wait_kind(w, WINDOW_EV_MOUSE_DOWN, 1000, &ev) && ev.button == WINDOW_BUTTON_RIGHT, "right down");
+  fake(5, 3, 0, 0);
+  drain(50);
+
+  // keyboard: evdev KEY_A = 30, X keycode 38; Shift_L = 42 -> 50
+  fake(2, 38, 0, 0);
+  check(wait_kind(w, WINDOW_EV_KEY_DOWN, 1000, &ev) && ev.scancode == WINDOW_KEY_A && ev.key == WINDOW_KEY_A && !ev.repeat, "key A down");
+  check(wait_kind(w, WINDOW_EV_TEXT, 1000, &ev) && ev.text_len == 1 && ev.text[0] == (uint8)97, "text a");
+  check(window_key_down(w, WINDOW_KEY_A), "A held");
+  fake(3, 38, 0, 0);
+  check(wait_kind(w, WINDOW_EV_KEY_UP, 1000, &ev) && ev.scancode == WINDOW_KEY_A, "key A up");
+  fake(2, 50, 0, 0); fake(2, 38, 0, 0); fake(3, 38, 0, 0); fake(3, 50, 0, 0);
+  check(wait_kind(w, WINDOW_EV_TEXT, 1000, &ev) && ev.text[0] == (uint8)65 && (ev.mods & WINDOW_MOD_SHIFT) != 0, "shift+a types A");
+  // Ctrl+C gives a key but no text.
+  fake(2, 37, 0, 0); fake(2, 54, 0, 0); fake(3, 54, 0, 0); fake(3, 37, 0, 0);
+  var saw_text: bool = false;
+  var saw_c: bool = false;
+  var deadline: int64 = window_now_us() + 300000;
+  while (window_now_us() < deadline) {
+    if (window_wait(&ev, 20)) {
+      if (ev.kind == WINDOW_EV_TEXT) { saw_text = true; }
+      if (ev.kind == WINDOW_EV_KEY_DOWN && ev.key == WINDOW_KEY_C && (ev.mods & WINDOW_MOD_CTRL) != 0) { saw_c = true; }
+    }
+  }
+  check(saw_c && !saw_text, "ctrl+c: key with ctrl, no text");
+  // Enter: evdev 28 -> keycode 36
+  fake(2, 36, 0, 0); fake(3, 36, 0, 0);
+  check(wait_kind(w, WINDOW_EV_KEY_DOWN, 1000, &ev) && ev.key == WINDOW_KEY_ENTER, "enter key");
+  drain(50);
+
+  // clipboard: ours, then a round trip through xclip (another client)
+  window_clipboard_set(w, "grüße from window");
+  var c: string = window_clipboard_get(w);
+  check(c == "grüße from window", "clipboard read back");
+  if (c.length > 0) { free(c.chars); }
+  check(xvfb_sh_p("xclip -o -selection clipboard > /tmp/window_clip_test.txt && grep -q 'grüße from window' /tmp/window_clip_test.txt") == 0, "xclip reads our clipboard");
+  check(xvfb_sh_p("printf 'from xclip ✓' | xclip -i -selection clipboard") == 0, "xclip sets the clipboard");
+  drain(100);
+  var c2: string = window_clipboard_get(w);
+  check(c2 == "from xclip ✓", "we read xclip's clipboard");
+  if (c2.length > 0) { free(c2.chars); }
+  xvfb_sh_p("rm -f /tmp/window_clip_test.txt");
+
+  // drag and drop: XdndEnter / Position / Leave sent as a source would
+  var src: int64 = g_x11.helper;
+  var ver: int64 = 5 << 24;
+  window_x11_client_message(nat.x11_window, nat.x11_window, g_x11.a_xdnd_enter, src, ver, g_x11.a_uri_list, 0, 0, 0);
+  window_x11_client_message(nat.x11_window, nat.x11_window, g_x11.a_xdnd_position, src, 0, (130 << 16) | 140, 0, g_x11.a_xdnd_copy, 0);
+  check(wait_kind(w, WINDOW_EV_DROP_ENTER, 1000, &ev) && ev.x == 30.0 && ev.y == 20.0, "drop enter at 30,20");
+  window_x11_client_message(nat.x11_window, nat.x11_window, g_x11.a_xdnd_leave, src, 0, 0, 0, 0, 0);
+  check(wait_kind(w, WINDOW_EV_DROP_LEAVE, 1000, &ev), "drop leave");
+  var uri: string = "# comment\r\nfile:///home/me/a%20b.txt\r\nfile://host/tmp/x\r\nhttps://example.com/\r\n";
+  var out: uint8[128];
+  var n: int64 = window_uri_list_to_paths(uri.chars, (int64)uri.length, &out[0]);
+  var got: string; got.chars = &out[0]; got.length = (uint64)n;
+  check(got == "/home/me/a b.txt\n/tmp/x\nhttps://example.com/", "uri-list to paths");
+
+  // blit: fill red, read a pixel back
+  var img: uint8* = (uint8*)malloc(400 * 300 * 4);
+  for i: int64 in 0..400 * 300 { img[i * 4] = (uint8)255; img[i * 4 + 1] = (uint8)0; img[i * 4 + 2] = (uint8)0; img[i * 4 + 3] = (uint8)255; }
+  check(window_blit(w, img, 400, 300, 1600), "blit");
+  window_x11_sync();
+  check(pixel(nat.x11_window, 10, 10) == 0xFF0000, "blitted pixel is red");
+  free(img);
+
+  // cursors, icon
+  window_set_cursor(w, WINDOW_CURSOR_HAND);
+  var cur: uint8[1024];
+  for i in 0..1024 { cur[i] = (uint8)200; }
+  check(window_set_cursor_image(w, &cur[0], 16, 16, 2, 2), "image cursor");
+  window_set_icon(w, &cur[0], 16, 16);
+  window_set_cursor_mode(w, WINDOW_CURSOR_HIDDEN);
+  window_set_cursor_mode(w, WINDOW_CURSOR_LOCKED);
+  check(window_cursor_mode(w) == WINDOW_CURSOR_LOCKED, "locked mode");
+  drain(100);
+  fake(6, 0, 300, 290);
+  check(wait_kind(w, WINDOW_EV_RAW_MOTION, 1000, &ev), "raw motion while locked");
+  window_set_cursor_mode(w, WINDOW_CURSOR_NORMAL);
+  window_x11_sync();
+  check(g_x11.err_code == 0, "no X errors from cursor calls (code {g_x11.err_code})");
+
+  // fullscreen without a window manager covers the monitor
+  window_set_fullscreen(w, WINDOW_FULLSCREEN, 0);
+  check(wait_kind(w, WINDOW_EV_RESIZE, 2000, &ev) && ev.fb_w == 1024 && ev.fb_h == 768, "fullscreen size");
+  window_set_fullscreen(w, WINDOW_WINDOWED, -1);
+  check(wait_kind(w, WINDOW_EV_RESIZE, 2000, &ev) && ev.fb_w == 400 && ev.fb_h == 300, "back to windowed");
+
+  // a second window, then close
+  var cfg2: WindowConfig;
+  window_config_default(&cfg2);
+  cfg2.title = "second"; cfg2.w = 100; cfg2.h = 100; cfg2.transparent = true;
+  var w2: Window* = window_create(&cfg2);
+  check(w2 != 0, "second (transparent) window");
+  window_hide(w2);
+  check(wait_kind(w2, WINDOW_EV_HIDDEN, 1000, &ev), "hidden event");
+  window_destroy(w2);
+  window_x11_client_message(nat.x11_window, nat.x11_window, g_x11.a_protocols, g_x11.a_delete, 0, 0, 0, 0, 0);
+  check(wait_kind(w, WINDOW_EV_CLOSE, 1000, &ev) && window_should_close(w), "WM_DELETE_WINDOW gives CLOSE");
+  window_destroy(w);
+  window_shutdown();
+  xvfb_stop();
+  if (g_fail == 0) { println("x11: all passed"); }
+  return g_fail;
+}

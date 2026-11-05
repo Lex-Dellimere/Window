@@ -442,18 +442,22 @@ export fn window_dead_spacing(dead_ks: int64) -> uint32 {
 }
 
 /// A short English name for a key code ("A", "Enter", "Left Shift"); "" when unknown.
-export fn window_key_name(key: int32) -> string {
-  if (key >= WINDOW_KEY_A && key <= WINDOW_KEY_Z) {
-    const L: string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    var s: string; s.chars = &L.chars[key - WINDOW_KEY_A]; s.length = 1;
+const KEY_LETTERS: string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const KEY_DIGITS: string = "1234567890";
+
+export fn window_key_name(k: int32) -> string {
+  var s: string = "";
+  if (k >= WINDOW_KEY_A && k <= WINDOW_KEY_Z) {
+    s.chars = &KEY_LETTERS.chars[k - WINDOW_KEY_A];
+    s.length = 1;
     return s;
   }
-  if (key >= WINDOW_KEY_1 && key <= WINDOW_KEY_0) {
-    const D: string = "1234567890";
-    var s: string; s.chars = &D.chars[key - WINDOW_KEY_1]; s.length = 1;
+  if (k >= WINDOW_KEY_1 && k <= WINDOW_KEY_0) {
+    s.chars = &KEY_DIGITS.chars[k - WINDOW_KEY_1];
+    s.length = 1;
     return s;
   }
-  switch (key) {
+  switch (k) {
     case 40: { return "Enter"; }
     case 41: { return "Escape"; }
     case 42: { return "Backspace"; }

@@ -1,0 +1,5 @@
+// Windows only: the cases are in windows/win32.mettle.
+import "windows/win32.mettle" if windows;
+import "skip.mettle" if linux;
+
+fn main(argc: int32, argv: cstring*) -> int32 { return test_main(argc, argv); }

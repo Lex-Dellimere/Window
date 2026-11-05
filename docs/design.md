@@ -4,7 +4,7 @@
 src/
   window.mettle            the public API; picks a backend, runs the event loop
   plat_linux.mettle        Linux: chooses X11, Wayland or headless and forwards calls
-  plat_windows.mettle      Windows: headless only until the Win32 backend lands
+  plat_windows.mettle      Windows: chooses Win32 or headless
   core/
     keys.mettle            key codes (USB HID), keysym and evdev tables, dead keys
     types.mettle           public types, the event queue, per-window input state
@@ -19,9 +19,13 @@ src/
     xkb.mettle             XKB keymap text reader and keysym lookup
     keysyms.txt            keysym names (made by tools/gen_keysyms.py)
     backend.mettle         registry, xdg-shell windows, seat, outputs, data device, IME
+  win32/
+    api.mettle             the Windows API declarations and structures
+    backend.mettle         window procedure, windows, input, IME, monitors, clipboard
   gamepad/
     gamepad.mettle         the pad model, SDL_GameControllerDB parser, public calls
     evdev.mettle           Linux evdev devices, hotplug, rumble
+    xinput.mettle          Windows XInput pads
 ```
 
 ## How an event travels
@@ -46,7 +50,7 @@ backend, and backends stay small.
   ends the program.
 - Requests are written straight to the socket; there is no output buffer to
   forget to flush.
-- No libc on Linux: raw system calls only.
+- No libc on Linux: raw system calls only. On Windows, Win32 calls only.
 - Every export starts with `window_`, `Window` or `WINDOW_` (Mettle exports
   are global across the whole program).
 

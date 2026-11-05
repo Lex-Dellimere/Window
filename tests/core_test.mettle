@@ -9,7 +9,7 @@ fn check(ok: bool, what: string) {
   if (!ok) { println("FAIL: {what}"); g_fail = g_fail + 1; }
 }
 
-fn key(w: Window*, kind: int32, sc: int32) {
+fn send_key(w: Window*, kind: int32, sc: int32) {
   var ev: WindowEvent;
   ev.kind = kind; ev.win = w; ev.scancode = sc; ev.key = sc;
   window_inject(&ev);
@@ -36,17 +36,17 @@ fn main() -> int32 {
   check(saw_shown && saw_redraw, "shown + first redraw");
 
   // keys: down, repeat flag, up, no up without down, mods
-  key(w, WINDOW_EV_KEY_DOWN, WINDOW_KEY_LEFT_SHIFT);
-  key(w, WINDOW_EV_KEY_DOWN, WINDOW_KEY_A);
-  key(w, WINDOW_EV_KEY_DOWN, WINDOW_KEY_A);
+  send_key(w, WINDOW_EV_KEY_DOWN, WINDOW_KEY_LEFT_SHIFT);
+  send_key(w, WINDOW_EV_KEY_DOWN, WINDOW_KEY_A);
+  send_key(w, WINDOW_EV_KEY_DOWN, WINDOW_KEY_A);
   check(window_key_down(w, WINDOW_KEY_A), "A held");
   check((window_mods(w) & WINDOW_MOD_SHIFT) != 0, "shift mod");
   var n: int32 = 0;
   var repeats: int32 = 0;
   while (window_poll(&ev)) { n = n + 1; if (ev.repeat) { repeats = repeats + 1; } }
   check(n == 3 && repeats == 1, "three key events, one repeat");
-  key(w, WINDOW_EV_KEY_UP, WINDOW_KEY_A);
-  key(w, WINDOW_EV_KEY_UP, WINDOW_KEY_B);
+  send_key(w, WINDOW_EV_KEY_UP, WINDOW_KEY_A);
+  send_key(w, WINDOW_EV_KEY_UP, WINDOW_KEY_B);
   n = 0;
   while (window_poll(&ev)) { n = n + 1; }
   check(n == 1, "stray key-up dropped");

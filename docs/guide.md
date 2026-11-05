@@ -7,7 +7,8 @@ backend yourself, call `window_init_backend` first:
 
 | Backend | When |
 |---|---|
-| `WINDOW_BACKEND_AUTO` | X11 when `DISPLAY` is set, else Wayland. |
+| `WINDOW_BACKEND_AUTO` | Win32 on Windows. On Linux, X11 when `DISPLAY` is set, else Wayland. |
+| `WINDOW_BACKEND_WIN32` | Always Win32 (Windows). |
 | `WINDOW_BACKEND_X11` | Always X11. |
 | `WINDOW_BACKEND_WAYLAND` | Always Wayland. |
 | `WINDOW_BACKEND_HEADLESS` | No display: windows live in memory, events come from `window_inject`. Good for tests and servers that only want gamepads. |
