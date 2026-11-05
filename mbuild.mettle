@@ -16,7 +16,7 @@ fn project() {
   mb_on("linux");
   mb_bin("bench", "bench/bench.mettle");
   mb_on("windows");
-  mb_link_libs("user32, gdi32, imm32");     // shcore and XInput load at run time
+  mb_link_libs("user32, gdi32, imm32, shell32");     // shcore and XInput load at run time
   mb_on("");
 }
 

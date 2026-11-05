@@ -93,6 +93,27 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   window_set_fullscreen(w, WINDOW_WINDOWED, -1);
   check(wait_kind(w, WINDOW_EV_RESIZE, 2000, &ev) && ev.fb_w == 400 && ev.fb_h == 300, "back to windowed");
 
+  // A drop as Explorer sends it: an HDROP (DROPFILES + wide paths) in WM_DROPFILES.
+  var p1: string = "C:\\tmp\\a b.txt";
+  var p2: string = "C:\\données.txt";
+  var w1: uint16* = window_w32_wide(p1.chars, (int64)p1.length);
+  var w2: uint16* = window_w32_wide(p2.chars, (int64)p2.length);
+  var n1: int64 = 0; while (w1[n1] != (uint16)0) { n1 = n1 + 1; }
+  var n2: int64 = 0; while (w2[n2] != (uint16)0) { n2 = n2 + 1; }
+  var mem: int64 = window_w32_GlobalAlloc(0x42, 20 + (n1 + n2 + 3) * 2);   // GHND
+  var dp: uint8* = (uint8*)window_w32_GlobalLock(mem);
+  window_wr32(dp, 0, 20); window_wr32(dp, 4, 30); window_wr32(dp, 8, 40); window_wr32(dp, 12, 0); window_wr32(dp, 16, 1);
+  var wp: uint16* = (uint16*)&dp[20];
+  for i: int64 in 0..n1 { wp[i] = w1[i]; }
+  for i: int64 in 0..n2 { wp[n1 + 1 + i] = w2[i]; }
+  window_w32_GlobalUnlock(mem);
+  free(w1); free(w2);
+  window_w32_PostMessageW(h, 0x233, mem, 0);
+  var got_drop: bool = wait_kind(w, WINDOW_EV_DROP_FILES, 1000, &ev);
+  var paths: string = "";
+  if (got_drop) { paths.chars = ev.data; paths.length = (uint64)ev.data_len; }
+  check(got_drop && paths == "C:\\tmp\\a b.txt\nC:\\données.txt" && ev.x == 30.0 && ev.y == 40.0, "dropped files ({paths})");
+
   window_wake();
   check(wait_kind((Window*)0, WINDOW_EV_WAKE, 1000, &ev), "wake");
   check(window_gamepad_count() >= 0, "gamepads polled");

@@ -68,7 +68,7 @@ Gamepads still work on Linux.
 
 ## Windows
 
-The Win32 API from user32, gdi32 and imm32, plus shcore and XInput loaded at
+The Win32 API from user32, gdi32, imm32 and shell32, plus shcore and XInput loaded at
 run time (so the program still starts where they are missing).
 
 - The process asks for per-monitor DPI awareness v2 (falling back to the
@@ -87,8 +87,10 @@ run time (so the program still starts where they are missing).
   and scale from GetDpiForMonitor.
 - The window class has CS_OWNDC, so Glint can make a WGL context on it.
 - Gamepads: XInput 1.4 (or 9.1.0), four pads, with rumble.
+- Drops: files from Explorer (DragAcceptFiles / WM_DROPFILES) as `WINDOW_EV_DROP_FILES`.
 
-Not yet: drag and drop (it needs shell32 or OLE), transparent windows,
+Not yet: dropped text and the enter / move / leave events while dragging
+(they need an OLE drop target), transparent windows,
 exclusive video-mode changes.
 
 Testing: `mbuild wintest` runs the tests as Windows programs under wine on a

@@ -691,6 +691,7 @@ fn wnd_proc(hwnd: int64, msg: uint32, wparam: int64, lparam: int64) -> int64 {
       }
       return 0;
     }
+    case 0x233: { drop_files(w, wparam); return 0; }        // WM_DROPFILES
     case 0x7E: {                                             // WM_DISPLAYCHANGE
       window_w32_refresh_monitors();
       push((Window*)0, WINDOW_EV_MONITORS);
@@ -699,6 +700,46 @@ fn wnd_proc(hwnd: int64, msg: uint32, wparam: int64, lparam: int64) -> int64 {
     default: { }
   }
   return window_w32_DefWindowProcW(hwnd, msg, wparam, lparam);
+}
+
+// Files dropped from Explorer (DragAcceptFiles / WM_DROPFILES): one path per line.
+fn drop_files(w: Window*, hdrop: int64) {
+  var x: WindowW32Win* = ww(w);
+  var n: uint32 = window_w32_DragQueryFileW(hdrop, 0xFFFFFFFF, (uint16*)0, 0);
+  if (n > (uint32)4096) { n = 4096; }
+  var cap: int64 = 4096;
+  var out: uint8* = (uint8*)malloc(cap + 1);
+  var len: int64 = 0;
+  for i: uint32 in 0..n {
+    var units: uint32 = window_w32_DragQueryFileW(hdrop, i, (uint16*)0, 0);
+    if (units == (uint32)0 || units > (uint32)32767) { continue; }
+    var wb: uint16* = (uint16*)malloc(((int64)units + 1) * 2);
+    window_w32_DragQueryFileW(hdrop, i, wb, units + 1);
+    var need: int64 = len + (int64)units * 3 + 2;
+    if (need > cap) {
+      var nc: int64 = need * 2;
+      var nb: uint8* = (uint8*)malloc(nc + 1);
+      for k: int64 in 0..len { nb[k] = out[k]; }
+      free(out);
+      out = nb;
+      cap = nc;
+    }
+    if (len > 0) { out[len] = (uint8)10; len = len + 1; }
+    var at: int64 = 0;
+    len = len + narrow(wb, (int64)units, &out[len], -1, &at);
+    free(wb);
+  }
+  out[len] = (uint8)0;
+  var pt: W32Point;
+  window_w32_DragQueryPoint(hdrop, &pt);
+  window_w32_DragFinish(hdrop);
+  var ev: WindowEvent;
+  ev.kind = WINDOW_EV_DROP_FILES; ev.win = w;
+  ev.x = (float64)pt.x * 96.0 / (float64)x->dpi; ev.y = (float64)pt.y * 96.0 / (float64)x->dpi;
+  ev.data = out; ev.data_len = len;
+  if (g_window.drop_data != 0) { free(g_window.drop_data); }
+  g_window.drop_data = out;
+  window_push_event(&ev);
 }
 
 // ---------- create / destroy ----------
@@ -769,6 +810,7 @@ export fn window_w32_create(w: Window*, cfg: WindowConfig*) -> bool {
   var org: W32Point;
   window_w32_ClientToScreen(x->hwnd, &org);
   w->x = org.x; w->y = org.y;
+  window_w32_DragAcceptFiles(x->hwnd, 1);
   if (cfg->fullscreen != WINDOW_WINDOWED) { window_w32_set_fullscreen(w, cfg->fullscreen, cfg->monitor); }
   if (cfg->visible) {
     var cmd: int32 = 5;                                      // SW_SHOW
