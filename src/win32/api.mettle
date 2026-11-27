@@ -1,28 +1,116 @@
-// win32/api: the Windows API calls window uses (user32, gdi32, imm32, shell32 and
-// kernel32 for basics), with the structure layouts from the Windows SDK
-// headers (winuser.h, wingdi.h, imm.h). shcore and XInput are loaded at run
-// time with GetProcAddress, so older Windows versions still start.
+// the Windows API calls in use, with structure layouts from winuser.h, wingdi.h and imm.h
+// shcore and XInput load at run time with GetProcAddress, so older Windows still starts
 
-export struct W32Point { x: int32; y: int32; }
-export struct W32Rect { left: int32; top: int32; right: int32; bottom: int32; }
-export struct W32Msg { hwnd: int64; message: uint32; wparam: int64; lparam: int64; time: uint32; pt: W32Point; l_private: uint32; }
-export struct W32Paint { hdc: int64; erase: int32; rc_paint: W32Rect; restore: int32; inc_update: int32; reserved: uint8[32]; }
+export struct W32Point {
+  x: int32;
+  y: int32;
+}
+
+export struct W32Rect {
+  left: int32;
+  top: int32;
+  right: int32;
+  bottom: int32;
+}
+
+export struct W32Msg {
+  hwnd: int64;
+  message: uint32;
+  wparam: int64;
+  lparam: int64;
+  time: uint32;
+  pt: W32Point;
+  l_private: uint32;
+}
+
+export struct W32Paint {
+  hdc: int64;
+  erase: int32;
+  rc_paint: W32Rect;
+  restore: int32;
+  inc_update: int32;
+  reserved: uint8[32];
+}
+
 export struct W32WndClassExW {
-  cb_size: uint32; style: uint32; wnd_proc: fn(int64, uint32, int64, int64) -> int64;
-  cls_extra: int32; wnd_extra: int32; instance: int64; icon: int64; cursor: int64; background: int64;
-  menu_name: uint16*; class_name: uint16*; icon_sm: int64;
+  cb_size: uint32;
+  style: uint32;
+  wnd_proc: fn(int64, uint32, int64, int64) -> int64;
+  cls_extra: int32;
+  wnd_extra: int32;
+  instance: int64;
+  icon: int64;
+  cursor: int64;
+  background: int64;
+  menu_name: uint16*;
+  class_name: uint16*;
+  icon_sm: int64;
 }
+
 export struct W32Bmi {
-  size: uint32; width: int32; height: int32; planes: uint16; bit_count: uint16; compression: uint32;
-  size_image: uint32; x_ppm: int32; y_ppm: int32; clr_used: uint32; clr_important: uint32;
+  size: uint32;
+  width: int32;
+  height: int32;
+  planes: uint16;
+  bit_count: uint16;
+  compression: uint32;
+  size_image: uint32;
+  x_ppm: int32;
+  y_ppm: int32;
+  clr_used: uint32;
+  clr_important: uint32;
 }
-export struct W32TrackMouse { cb_size: uint32; flags: uint32; hwnd: int64; hover_time: uint32; }
-export struct W32IconInfo { is_icon: int32; hot_x: uint32; hot_y: uint32; mask: int64; color: int64; }
-export struct W32MonitorInfoEx { cb_size: uint32; monitor: W32Rect; work: W32Rect; flags: uint32; device: uint16[32]; }
-export struct W32RawInputDevice { usage_page: uint16; usage: uint16; flags: uint32; target: int64; }
-export struct W32FlashInfo { cb_size: uint32; hwnd: int64; flags: uint32; count: uint32; timeout: uint32; }
-export struct W32CompositionForm { style: uint32; pos: W32Point; area: W32Rect; }
-export struct W32CandidateForm { index: uint32; style: uint32; pos: W32Point; area: W32Rect; }
+
+export struct W32TrackMouse {
+  cb_size: uint32;
+  flags: uint32;
+  hwnd: int64;
+  hover_time: uint32;
+}
+
+export struct W32IconInfo {
+  is_icon: int32;
+  hot_x: uint32;
+  hot_y: uint32;
+  mask: int64;
+  color: int64;
+}
+
+export struct W32MonitorInfoEx {
+  cb_size: uint32;
+  monitor: W32Rect;
+  work: W32Rect;
+  flags: uint32;
+  device: uint16[32];
+}
+
+export struct W32RawInputDevice {
+  usage_page: uint16;
+  usage: uint16;
+  flags: uint32;
+  target: int64;
+}
+
+export struct W32FlashInfo {
+  cb_size: uint32;
+  hwnd: int64;
+  flags: uint32;
+  count: uint32;
+  timeout: uint32;
+}
+
+export struct W32CompositionForm {
+  style: uint32;
+  pos: W32Point;
+  area: W32Rect;
+}
+
+export struct W32CandidateForm {
+  index: uint32;
+  style: uint32;
+  pos: W32Point;
+  area: W32Rect;
+}
 
 // kernel32
 export extern fn window_w32_GetModuleHandleW(name: uint16*) -> int64 = "GetModuleHandleW";
@@ -105,7 +193,7 @@ export extern fn window_w32_CreateDIBSection(hdc: int64, bmi: W32Bmi*, usage: ui
 export extern fn window_w32_CreateBitmap(w: int32, h: int32, planes: uint32, bpp: uint32, bits: rawptr) -> int64 = "CreateBitmap";
 export extern fn window_w32_DeleteObject(obj: int64) -> int32 = "DeleteObject";
 
-// shell32 (drag and drop of files)
+// shell32, for dropped files
 export extern fn window_w32_DragAcceptFiles(hwnd: int64, accept: int32) = "DragAcceptFiles";
 export extern fn window_w32_DragQueryFileW(hdrop: int64, index: uint32, buf: uint16*, len: uint32) -> uint32 = "DragQueryFileW";
 export extern fn window_w32_DragQueryPoint(hdrop: int64, pt: W32Point*) -> int32 = "DragQueryPoint";

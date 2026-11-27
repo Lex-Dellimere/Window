@@ -1,6 +1,6 @@
-// hello: a window drawn in software, printing every input event.
-// Keys: F to toggle fullscreen, L to lock the mouse (mouse-look), Escape to quit.
-// --frames N draws N frames and exits (for tests).
+// a window drawn in software that prints every input event
+// F toggles fullscreen, L locks the mouse for mouse look, Escape quits
+// --frames N draws N frames and exits, for the tests
 import "std/io";
 import "std/mem";
 import "std/conv";
@@ -40,22 +40,34 @@ fn draw(px: uint8*, w: int32, h: int32, t: int32, mx: int32, my: int32) {
       px[o + 1] = (uint8)((y * 255) / h);
       px[o + 2] = (uint8)((t * 3) & 255);
       px[o + 3] = (uint8)255;
-      var dx: int32 = x - mx; var dy: int32 = y - my;
-      if (dx * dx + dy * dy < 100) { px[o] = (uint8)255; px[o + 1] = (uint8)255; px[o + 2] = (uint8)255; }
+      var dx: int32 = x - mx;
+      var dy: int32 = y - my;
+      if (dx * dx + dy * dy < 100) {
+        px[o] = (uint8)255;
+        px[o + 1] = (uint8)255;
+        px[o + 2] = (uint8)255;
+      }
     }
   }
 }
 
 fn main(argc: int32, argv: cstring*) -> int32 {
   var frames: int32 = -1;
-  if (argc >= 3 && str_from_cstr(argv[1]) == "--frames") { frames = (int32)atoi(argv[2]); }
+  if (argc >= 3 && str_from_cstr(argv[1]) == "--frames") {
+    frames = (int32)atoi(argv[2]);
+  }
   var cfg: WindowConfig;
   window_config_default(&cfg);
   cfg.title = "window: hello";
-  cfg.w = 640; cfg.h = 400;
+  cfg.w = 640;
+  cfg.h = 400;
   var win: Window* = window_create(&cfg);
-  if (win == 0) { println("cannot open a window: {window_error()}"); return 1; }
-  var fw: int32 = 0; var fh: int32 = 0;
+  if (win == 0) {
+    println("cannot open a window: {window_error()}");
+    return 1;
+  }
+  var fw: int32 = 0;
+  var fh: int32 = 0;
   window_framebuffer_size(win, &fw, &fh);
   var px: uint8* = (uint8*)malloc((int64)fw * (int64)fh * 4);
   var t: int32 = 0;
@@ -65,40 +77,54 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       var name: string = kind_name(ev.kind);
       if (ev.kind == WINDOW_EV_KEY_DOWN) {
         println("key down: {window_key_name(ev.key)} (scancode {window_key_name(ev.scancode)}) mods {ev.mods}");
-        if (ev.key == WINDOW_KEY_ESCAPE) { window_set_should_close(win, true); }
+        if (ev.key == WINDOW_KEY_ESCAPE) {
+          window_set_should_close(win, true);
+        }
         if (ev.key == WINDOW_KEY_F && !ev.repeat) {
           var mode: int32 = WINDOW_FULLSCREEN;
-          if (window_is_fullscreen(win)) { mode = WINDOW_WINDOWED; }
+          if (window_is_fullscreen(win)) {
+            mode = WINDOW_WINDOWED;
+          }
           window_set_fullscreen(win, mode, -1);
         }
         if (ev.key == WINDOW_KEY_L && !ev.repeat) {
           var cm: int32 = WINDOW_CURSOR_LOCKED;
-          if (window_cursor_mode(win) == WINDOW_CURSOR_LOCKED) { cm = WINDOW_CURSOR_NORMAL; }
+          if (window_cursor_mode(win) == WINDOW_CURSOR_LOCKED) {
+            cm = WINDOW_CURSOR_NORMAL;
+          }
           window_set_cursor_mode(win, cm);
         }
       } else if (ev.kind == WINDOW_EV_TEXT) {
-        var s: string; s.chars = &ev.text[0]; s.length = (uint64)ev.text_len;
+        var s: string;
+        s.chars = &ev.text[0];
+        s.length = (uint64)ev.text_len;
         println("text: {s}");
       } else if (ev.kind == WINDOW_EV_RESIZE) {
         println("resize: {ev.w}x{ev.h} ({ev.fb_w}x{ev.fb_h} pixels)");
         free(px);
-        fw = ev.fb_w; fh = ev.fb_h;
+        fw = ev.fb_w;
+        fh = ev.fb_h;
         px = (uint8*)malloc((int64)fw * (int64)fh * 4);
       } else if (ev.kind == WINDOW_EV_DROP_FILES || ev.kind == WINDOW_EV_DROP_TEXT) {
-        var d: string; d.chars = ev.data; d.length = (uint64)ev.data_len;
+        var d: string;
+        d.chars = ev.data;
+        d.length = (uint64)ev.data_len;
         println("{name}: {d}");
       } else if (name.length > 0) {
         println(name);
       }
     }
-    var mx: float64 = 0.0; var my: float64 = 0.0;
+    var mx: float64 = 0.0;
+    var my: float64 = 0.0;
     window_mouse_position(win, &mx, &my);
     var s: float32 = window_scale(win);
     draw(px, fw, fh, t, (int32)(mx * (float64)s), (int32)(my * (float64)s));
     window_blit(win, px, fw, fh, fw * 4);
     t = t + 1;
-    if (frames > 0 && t >= frames) { break; }
-    window_sleep_ms(16);                          // about 60 frames a second without a GPU swap to pace us
+    if (frames > 0 && t >= frames) {
+      break;
+    }
+    window_sleep_ms(16);                          // about 60 frames a second, as there is no GPU swap to pace us
   }
   free(px);
   window_destroy(win);

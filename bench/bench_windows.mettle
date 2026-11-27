@@ -1,4 +1,4 @@
-// The benchmark reads X11 internals and runs on Linux only.
+// the benchmark reads X11 internals, so it runs on Linux only
 import "std/io";
 
 export fn bench_run(argc: int32, argv: cstring*) -> int32 {

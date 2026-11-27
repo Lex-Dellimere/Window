@@ -1,4 +1,4 @@
-// Core tests on the headless backend: queue, key state, clicks, text, UTF-8.
+// the queue, key state, clicks, text and UTF-8 on the headless backend
 import "std/io";
 import "std/mem";
 import "../src/window.mettle";
@@ -6,16 +6,25 @@ import "../src/window.mettle";
 var g_fail: int32 = 0;
 
 fn check(ok: bool, what: string) {
-  if (!ok) { println("FAIL: {what}"); g_fail = g_fail + 1; }
+  if (!ok) {
+    println("FAIL: {what}");
+    g_fail = g_fail + 1;
+  }
 }
 
 fn send_key(w: Window*, kind: int32, sc: int32) {
   var ev: WindowEvent;
-  ev.kind = kind; ev.win = w; ev.scancode = sc; ev.key = sc;
+  ev.kind = kind;
+  ev.win = w;
+  ev.scancode = sc;
+  ev.key = sc;
   window_inject(&ev);
 }
 
-fn drain() { var ev: WindowEvent; while (window_poll(&ev)) { } }
+fn drain() {
+  var ev: WindowEvent;
+  while (window_poll(&ev)) { }
+}
 
 fn main() -> int32 {
   check(window_init_backend(WINDOW_BACKEND_HEADLESS), "init headless");
@@ -23,19 +32,25 @@ fn main() -> int32 {
   check(window_monitor_count() == 1, "one monitor");
   var cfg: WindowConfig;
   window_config_default(&cfg);
-  cfg.title = "test"; cfg.w = 320; cfg.h = 200;
+  cfg.title = "test";
+  cfg.w = 320;
+  cfg.h = 200;
   var w: Window* = window_create(&cfg);
   check(w != 0, "create");
   var ev: WindowEvent;
   var saw_shown: bool = false;
   var saw_redraw: bool = false;
   while (window_poll(&ev)) {
-    if (ev.kind == WINDOW_EV_SHOWN) { saw_shown = true; }
-    if (ev.kind == WINDOW_EV_REDRAW) { saw_redraw = true; }
+    if (ev.kind == WINDOW_EV_SHOWN) {
+      saw_shown = true;
+    }
+    if (ev.kind == WINDOW_EV_REDRAW) {
+      saw_redraw = true;
+    }
   }
   check(saw_shown && saw_redraw, "shown + first redraw");
 
-  // keys: down, repeat flag, up, no up without down, mods
+  // down, the repeat flag, up, no up without a down, mods
   send_key(w, WINDOW_EV_KEY_DOWN, WINDOW_KEY_LEFT_SHIFT);
   send_key(w, WINDOW_EV_KEY_DOWN, WINDOW_KEY_A);
   send_key(w, WINDOW_EV_KEY_DOWN, WINDOW_KEY_A);
@@ -43,39 +58,78 @@ fn main() -> int32 {
   check((window_mods(w) & WINDOW_MOD_SHIFT) != 0, "shift mod");
   var n: int32 = 0;
   var repeats: int32 = 0;
-  while (window_poll(&ev)) { n = n + 1; if (ev.repeat) { repeats = repeats + 1; } }
+  while (window_poll(&ev)) {
+    n = n + 1;
+    if (ev.repeat) {
+      repeats = repeats + 1;
+    }
+  }
   check(n == 3 && repeats == 1, "three key events, one repeat");
   send_key(w, WINDOW_EV_KEY_UP, WINDOW_KEY_A);
   send_key(w, WINDOW_EV_KEY_UP, WINDOW_KEY_B);
   n = 0;
-  while (window_poll(&ev)) { n = n + 1; }
+  while (window_poll(&ev)) {
+    n = n + 1;
+  }
   check(n == 1, "stray key-up dropped");
   check(!window_key_down(w, WINDOW_KEY_A), "A released");
 
-  // focus out releases held keys
-  var fo: WindowEvent; fo.kind = WINDOW_EV_FOCUS_IN; fo.win = w; window_inject(&fo);
-  fo.kind = WINDOW_EV_FOCUS_OUT; window_inject(&fo);
+  // losing focus lets go of held keys
+  var fo: WindowEvent;
+  fo.kind = WINDOW_EV_FOCUS_IN;
+  fo.win = w;
+  window_inject(&fo);
+  fo.kind = WINDOW_EV_FOCUS_OUT;
+  window_inject(&fo);
   var ups: int32 = 0;
-  while (window_poll(&ev)) { if (ev.kind == WINDOW_EV_KEY_UP && ev.scancode == WINDOW_KEY_LEFT_SHIFT) { ups = ups + 1; } }
+  while (window_poll(&ev)) {
+    if (ev.kind == WINDOW_EV_KEY_UP && ev.scancode == WINDOW_KEY_LEFT_SHIFT) {
+      ups = ups + 1;
+    }
+  }
   check(ups == 1 && window_mods(w) == 0, "focus-out releases shift");
 
-  // double click and mouse-move coalescing
-  var m: WindowEvent; m.win = w; m.button = WINDOW_BUTTON_LEFT; m.x = 10.0; m.y = 10.0;
-  m.kind = WINDOW_EV_MOUSE_DOWN; window_inject(&m); m.kind = WINDOW_EV_MOUSE_UP; window_inject(&m);
-  m.kind = WINDOW_EV_MOUSE_DOWN; window_inject(&m);
+  // a double click, and mouse moves merged into one
+  var m: WindowEvent;
+  m.win = w;
+  m.button = WINDOW_BUTTON_LEFT;
+  m.x = 10.0;
+  m.y = 10.0;
+  m.kind = WINDOW_EV_MOUSE_DOWN;
+  window_inject(&m);
+  m.kind = WINDOW_EV_MOUSE_UP;
+  window_inject(&m);
+  m.kind = WINDOW_EV_MOUSE_DOWN;
+  window_inject(&m);
   var clicks: int32 = 0;
-  while (window_poll(&ev)) { if (ev.kind == WINDOW_EV_MOUSE_DOWN) { clicks = ev.clicks; } }
+  while (window_poll(&ev)) {
+    if (ev.kind == WINDOW_EV_MOUSE_DOWN) {
+      clicks = ev.clicks;
+    }
+  }
   check(clicks == 2, "double click");
   check(window_mouse_down(w, WINDOW_BUTTON_LEFT), "left held");
-  for i in 0..5 { var mv: WindowEvent; mv.kind = WINDOW_EV_MOUSE_MOVE; mv.win = w; mv.x = 20.0 + (float64)i; mv.y = 10.0; window_inject(&mv); }
+  for i in 0..5 {
+    var mv: WindowEvent;
+    mv.kind = WINDOW_EV_MOUSE_MOVE;
+    mv.win = w;
+    mv.x = 20.0 + (float64)i;
+    mv.y = 10.0;
+    window_inject(&mv);
+  }
   n = 0;
   var dx: float64 = 0.0;
-  while (window_poll(&ev)) { if (ev.kind == WINDOW_EV_MOUSE_MOVE) { n = n + 1; dx = ev.dx; } }
+  while (window_poll(&ev)) {
+    if (ev.kind == WINDOW_EV_MOUSE_MOVE) {
+      n = n + 1;
+      dx = ev.dx;
+    }
+  }
   check(n == 1 && dx == 14.0, "moves coalesced with summed delta");
 
-  // text: dead key composition and UTF-8
+  // a dead key with a letter, and UTF-8
   window_push_codepoint(w, (uint32)0, 0xFE51, 0);      // dead_acute
-  window_push_codepoint(w, (uint32)101, 101, 0);        // e -> é
+  window_push_codepoint(w, (uint32)101, 101, 0);        // e, giving é
   check(window_poll(&ev) && ev.kind == WINDOW_EV_TEXT && ev.text_len == 2 && ev.text[0] == (uint8)0xC3 && ev.text[1] == (uint8)0xA9, "dead acute + e = é");
   var bad: uint8[4] = [0x41, 0xE2, 0x82, 0x28];
   check(window_utf8_valid_prefix(&bad[0], 4) == 1, "utf8 prefix stops at a bad sequence");
@@ -84,10 +138,15 @@ fn main() -> int32 {
   check(window_evdev_to_key(30) == WINDOW_KEY_A, "evdev A");
   check(window_key_name(WINDOW_KEY_Q) == "Q", "key name");
 
-  // redraw coalescing, wake, clipboard
-  window_request_redraw(w); window_request_redraw(w);
+  // one redraw for two asks, wake, the clipboard
+  window_request_redraw(w);
+  window_request_redraw(w);
   n = 0;
-  while (window_poll(&ev)) { if (ev.kind == WINDOW_EV_REDRAW) { n = n + 1; } }
+  while (window_poll(&ev)) {
+    if (ev.kind == WINDOW_EV_REDRAW) {
+      n = n + 1;
+    }
+  }
   check(n == 1, "one redraw");
   window_wake();
   check(window_wait(&ev, 100) && ev.kind == WINDOW_EV_WAKE, "wake");
@@ -99,11 +158,14 @@ fn main() -> int32 {
 
   window_set_size(w, 640, 480);
   drain();
-  var ww: int32 = 0; var hh: int32 = 0;
+  var ww: int32 = 0;
+  var hh: int32 = 0;
   window_size(w, &ww, &hh);
   check(ww == 640 && hh == 480, "resize");
   window_destroy(w);
   window_shutdown();
-  if (g_fail == 0) { println("core: all passed"); }
+  if (g_fail == 0) {
+    println("core: all passed");
+  }
   return g_fail;
 }

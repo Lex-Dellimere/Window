@@ -1,4 +1,7 @@
-// Stands in for a test that does not run on this platform.
+// stands in for a test that does not run on this platform
 import "std/io";
 
-export fn test_main(argc: int32, argv: cstring*) -> int32 { println("skipped on this platform"); return 0; }
+export fn test_main(argc: int32, argv: cstring*) -> int32 {
+  println("skipped on this platform");
+  return 0;
+}

@@ -1,5 +1,7 @@
-// Linux only: the cases are in linux/x11.mettle.
+// Linux only, the cases are in linux/x11.mettle
 import "linux/x11.mettle" if linux;
 import "skip.mettle" if windows;
 
-fn main(argc: int32, argv: cstring*) -> int32 { return test_main(argc, argv); }
+fn main(argc: int32, argv: cstring*) -> int32 {
+  return test_main(argc, argv);
+}

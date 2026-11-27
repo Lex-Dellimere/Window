@@ -1,4 +1,4 @@
-// bench: measures the hot paths (Linux; see bench_linux.mettle).
+// times the hot paths, on Linux only
 import "std/io";
 import "bench_linux.mettle" if linux;
 import "bench_windows.mettle" if windows;

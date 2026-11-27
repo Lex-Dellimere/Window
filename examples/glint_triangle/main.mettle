@@ -1,6 +1,6 @@
-// window + Glint: window makes the window and handles input, Glint makes the
-// GL context on it. Runs until closed, or for N frames with --frames N
-// (then prints the centre pixel, for tests).
+// a window with its input from window and its GL context from Glint
+// it runs until closed, or for N frames with --frames N and then prints the
+// centre pixel for the tests
 import "std/io";
 import "std/conv";
 import "window/window";
@@ -8,31 +8,48 @@ import "glint/glint";
 
 fn main(argc: int32, argv: cstring*) -> int32 {
   var frames: int32 = -1;
-  if (argc >= 3 && str_from_cstr(argv[1]) == "--frames") { frames = (int32)atoi(argv[2]); }
+  if (argc >= 3 && str_from_cstr(argv[1]) == "--frames") {
+    frames = (int32)atoi(argv[2]);
+  }
 
   var gcfg: GlintConfig = glint_config();
   var cfg: WindowConfig;
   window_config_default(&cfg);
   cfg.title = "window + Glint";
-  cfg.w = 640; cfg.h = 480;
-  // On X11 the window must use a visual the GL driver can draw to.
+  cfg.w = 640;
+  cfg.h = 480;
+  // on X11 the window needs a visual the GL driver can draw to
   var visual: int64 = 0;
   var depth: int32 = 0;
-  if (glint_x11_visual(&gcfg, &visual, &depth)) { cfg.gl_visual = visual; cfg.gl_depth = depth; }
+  if (glint_x11_visual(&gcfg, &visual, &depth)) {
+    cfg.gl_visual = visual;
+    cfg.gl_depth = depth;
+  }
   var win: Window* = window_create(&cfg);
-  if (win == 0) { println("window: {window_error()}"); return 1; }
+  if (win == 0) {
+    println("window: {window_error()}");
+    return 1;
+  }
 
   var nat: WindowNative;
   window_native(win, &nat);
   var handle: int64 = nat.x11_window;
-  if (nat.backend == WINDOW_BACKEND_WIN32) { handle = nat.hwnd; }
+  if (nat.backend == WINDOW_BACKEND_WIN32) {
+    handle = nat.hwnd;
+  }
   var ctx: GlintContext* = glint_open_existing(handle, &gcfg);
-  if (ctx == 0) { println("glint: {str_from_cstr(glint_error())}"); return 1; }
+  if (ctx == 0) {
+    println("glint: {str_from_cstr(glint_error())}");
+    return 1;
+  }
 
   var prog: uint32 = glint_program(
     "#version 330 core\nlayout (location = 0) in vec2 pos;\nvoid main() {{ gl_Position = vec4(pos, 0.0, 1.0); }\n",
     "#version 330 core\nout vec4 color;\nvoid main() {{ color = vec4(1.0, 0.5, 0.2, 1.0); }\n");
-  if (prog == 0) { println("glint: {str_from_cstr(glint_error())}"); return 1; }
+  if (prog == 0) {
+    println("glint: {str_from_cstr(glint_error())}");
+    return 1;
+  }
   var v: float32[6] = [-0.6, -0.6, 0.6, -0.6, 0.0, 0.7];
   var vao: uint32 = 0;
   var vbo: uint32 = 0;
@@ -51,8 +68,13 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var ev: WindowEvent;
   while (!window_should_close(win)) {
     while (window_poll(&ev)) {
-      if (ev.kind == WINDOW_EV_RESIZE) { fw = ev.fb_w; fh = ev.fb_h; }
-      if (ev.kind == WINDOW_EV_KEY_DOWN && ev.key == WINDOW_KEY_ESCAPE) { window_set_should_close(win, true); }
+      if (ev.kind == WINDOW_EV_RESIZE) {
+        fw = ev.fb_w;
+        fh = ev.fb_h;
+      }
+      if (ev.kind == WINDOW_EV_KEY_DOWN && ev.key == WINDOW_KEY_ESCAPE) {
+        window_set_should_close(win, true);
+      }
     }
     glViewport(0, 0, fw, fh);
     glClearColor(0.1, 0.12, 0.15, 1.0);

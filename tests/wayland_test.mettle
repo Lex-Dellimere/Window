@@ -1,5 +1,7 @@
-// Linux only: the cases are in linux/wayland.mettle.
+// Linux only, the cases are in linux/wayland.mettle
 import "linux/wayland.mettle" if linux;
 import "skip.mettle" if windows;
 
-fn main(argc: int32, argv: cstring*) -> int32 { return test_main(argc, argv); }
+fn main(argc: int32, argv: cstring*) -> int32 {
+  return test_main(argc, argv);
+}

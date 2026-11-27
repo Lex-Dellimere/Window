@@ -1,12 +1,12 @@
-// A window from `window` with an OpenGL context from Glint on it.
-// Clone Glint next to window (../glint) to build this example.
+// a window from window with an OpenGL context from Glint
+// it builds with Glint cloned beside window in ../glint
 import "mbuild/api";
 
 fn project() {
   mb_package("window_glint_triangle", "0.1.0");
   mb_bin("glint_triangle", "main.mettle");
   mb_on("linux");
-  mb_link_libs("c");          // Glint loads libEGL / libGL at run time with dlopen
+  mb_link_libs("c");          // Glint loads libEGL or libGL at run time with dlopen
   mb_on("windows");
   mb_link_libs("user32, gdi32");
   mb_on("");
