@@ -193,6 +193,17 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   check(window_blit(w, img, 400, 300, 1600), "blit");
   window_x11_sync();
   check(pixel(nat.x11_window, 10, 10) == 0xFF0000, "blitted pixel is red");
+  check(g_x11.shm_seg != 0, "blit went through MIT-SHM");
+  // the PutImage path, as on a server without MIT-SHM
+  g_x11.shm_ok = false;
+  for i: int64 in 0..400 * 300 {
+    img[i * 4] = (uint8)0;
+    img[i * 4 + 1] = (uint8)255;
+  }
+  check(window_blit(w, img, 400, 300, 1600), "blit with PutImage");
+  window_x11_sync();
+  check(pixel(nat.x11_window, 10, 10) == 0x00FF00, "PutImage pixel is green");
+  g_x11.shm_ok = true;
   free(img);
 
   // cursors, icon
@@ -223,6 +234,25 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   cfg2.title = "second"; cfg2.w = 100; cfg2.h = 100; cfg2.transparent = true;
   var w2: Window* = window_create(&cfg2);
   check(w2 != 0, "second (transparent) window");
+  // half clear red is premultiplied on a 32 bit visual
+  var half: uint8* = (uint8*)malloc(100 * 100 * 4);
+  for i: int64 in 0..100 * 100 {
+    half[i * 4] = (uint8)255;
+    half[i * 4 + 1] = (uint8)0;
+    half[i * 4 + 2] = (uint8)0;
+    half[i * 4 + 3] = (uint8)128;
+  }
+  check(window_blit(w2, half, 100, 100, 400), "blit to the transparent window");
+  window_x11_sync();
+  var nat2: WindowNative;
+  window_native(w2, &nat2);
+  var want: int64 = 0xFF0000;
+  if (g_x11.argb_visual != 0) {
+    want = 0x800000;
+  }
+  var seen: int64 = pixel(nat2.x11_window, 5, 5);
+  check(seen == want, "transparent pixel is {seen}");
+  free(half);
   window_hide(w2);
   check(wait_kind(w2, WINDOW_EV_HIDDEN, 1000, &ev), "hidden event");
   window_destroy(w2);

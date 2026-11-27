@@ -3,6 +3,7 @@
 //   RANDR 1.5 ("The X Resize, Rotate and Reflect Extension"): monitors and their changes.
 //   XInputExtension 2.0 ("The X Input Extension, Version 2"): raw mouse motion for pointer lock.
 //   RENDER 0.11 ("The X Rendering Extension"): full-colour cursors.
+//   MIT-SHM 1.2 ("The MIT Shared Memory Extension"), blits through a shared memfd.
 import "std/mem";
 import "../core/types.mettle";
 import "wire.mettle";
@@ -85,6 +86,23 @@ export fn window_x11_ext_init() {
       free(p5);
     }
     g_x11.render_ok = g_x11.argb_format != 0;
+  }
+  // MIT-SHM 1.2 or newer, for ShmAttachFd
+  g_x11.shm_major = window_x11_query_extension("MIT-SHM", &ev);
+  g_x11.shm_event = ev;
+  if (g_x11.shm_major != 0) {
+    var r6: uint8[4];
+    window_x11_req(&r6[0], g_x11.shm_major, 0, 4);       // ShmQueryVersion
+    var p6: uint8* = window_x11_wait_reply(window_x11_send(&r6[0], 4));
+    if (p6 != 0) {
+      var smaj: int64 = window_rd16(p6, 8);
+      var smin: int64 = window_rd16(p6, 10);
+      free(p6);
+      g_x11.shm_ok = smaj > 1 || (smaj == 1 && smin >= 2);
+    }
+  }
+  if (!g_x11.shm_ok) {
+    g_x11.shm_event = 0;
   }
 }
 
@@ -256,38 +274,132 @@ export fn window_x11_generic_event(e: uint8*) {
 }
 
 
-/// Sends RGBA rows to a drawable with PutImage (ZPixmap, BGRA in memory).
+// ---------- images ----------
+/// sends RGBA rows to a drawable with PutImage
 export fn window_x11_put_image(drawable: int64, gc: int64, depth: int64, rgba: uint8*, iw: int32, ih: int32, stride: int32, premultiply: bool) {
   var row_bytes: int64 = (int64)iw * 4;
   var max_rows: int64 = (g_x11.max_req * 4 - 24) / row_bytes;
-  if (max_rows < 1) { return; }
+  if (max_rows < 1) {
+    return;
+  }
+  var most: int64 = (int64)ih;
+  if (most > max_rows) {
+    most = max_rows;
+  }
+  var cap: int64 = 24 + most * row_bytes;
+  if (g_x11.put_cap < cap) {
+    if (g_x11.put_buf != 0) {
+      free(g_x11.put_buf);
+    }
+    g_x11.put_buf = (uint8*)malloc(cap);
+    g_x11.put_cap = cap;
+  }
+  var r: uint8* = g_x11.put_buf;
   var y: int64 = 0;
   while (y < (int64)ih && !g_x11.dead) {
     var rows: int64 = (int64)ih - y;
-    if (rows > max_rows) { rows = max_rows; }
-    var len: int64 = 24 + rows * row_bytes;
-    var r: uint8* = (uint8*)malloc(len);
-    window_x11_req(r, 72, 2, len);
-    window_wr32(r, 4, drawable); window_wr32(r, 8, gc);
-    window_wr16(r, 12, (int64)iw); window_wr16(r, 14, rows);
-    window_wr16(r, 16, 0); window_wr16(r, 18, y);
-    r[20] = (uint8)0; r[21] = (uint8)depth;
-    for j: int64 in 0..rows {
-      var src: uint8* = &rgba[(y + j) * (int64)stride];
-      var dst: uint8* = &r[24 + j * row_bytes];
-      for i: int64 in 0..(int64)iw {
-        var a: int64 = (int64)src[i * 4 + 3];
-        var rr: int64 = (int64)src[i * 4];
-        var gg: int64 = (int64)src[i * 4 + 1];
-        var bb: int64 = (int64)src[i * 4 + 2];
-        if (premultiply) { rr = rr * a / 255; gg = gg * a / 255; bb = bb * a / 255; }
-        dst[i * 4] = (uint8)bb; dst[i * 4 + 1] = (uint8)gg; dst[i * 4 + 2] = (uint8)rr; dst[i * 4 + 3] = (uint8)a;
-      }
+    if (rows > max_rows) {
+      rows = max_rows;
     }
+    var len: int64 = 24 + rows * row_bytes;
+    // clears the header only, the pixels fill the rest
+    window_x11_req(r, 72, 2, 24);
+    window_wr16(r, 2, len / 4);
+    window_wr32(r, 4, drawable);
+    window_wr32(r, 8, gc);
+    window_wr16(r, 12, (int64)iw);
+    window_wr16(r, 14, rows);
+    window_wr16(r, 16, 0);
+    window_wr16(r, 18, y);
+    r[20] = (uint8)0;
+    r[21] = (uint8)depth;
+    window_to_bgra(&r[24], &rgba[y * (int64)stride], (int64)stride, (int64)iw, rows, premultiply);
     window_x11_send(r, len);
-    free(r);
     y = y + rows;
   }
+}
+
+// grows the shared segment to at least size bytes, false when the server refuses it
+fn shm_reserve(size: int64) -> bool {
+  if (g_x11.shm_size >= size) {
+    return true;
+  }
+  if (g_x11.shm_seg != 0) {
+    var d: uint8[8];
+    window_x11_req(&d[0], g_x11.shm_major, 2, 8);    // ShmDetach
+    window_wr32(&d[0], 4, g_x11.shm_seg);
+    window_x11_send(&d[0], 8);
+    syscall(11, g_x11.shm_ptr, g_x11.shm_size);      // munmap
+    g_x11.shm_seg = 0;
+    g_x11.shm_ptr = 0;
+    g_x11.shm_size = 0;
+  }
+  var name: string = "mettle-window";
+  var cname: uint8[16];
+  for i: int64 in 0..13 {
+    cname[i] = name.chars[i];
+  }
+  cname[13] = (uint8)0;
+  var fd: int64 = syscall(319, &cname[0], 1);        // memfd_create with MFD_CLOEXEC
+  if (fd < 0) {
+    return false;
+  }
+  if (syscall(77, fd, size) < 0) {                   // ftruncate
+    syscall(3, fd);
+    return false;
+  }
+  var ptr: int64 = syscall(9, 0, size, 3, 1, fd, 0); // mmap shared
+  if (ptr < 0 && ptr > -4096) {
+    syscall(3, fd);
+    return false;
+  }
+  var seg: int64 = window_x11_new_id();
+  var r: uint8[12];
+  window_x11_req(&r[0], g_x11.shm_major, 6, 12);     // ShmAttachFd
+  window_wr32(&r[0], 4, seg);
+  r[8] = (uint8)1;                                   // read only
+  var seq: int64 = window_x11_send_fd(&r[0], 12, fd);
+  syscall(3, fd);
+  window_x11_sync();
+  if (g_x11.dead || (g_x11.err_seq == seq && g_x11.err_code != 0)) {
+    g_x11.err_code = 0;
+    syscall(11, ptr, size);
+    return false;
+  }
+  g_x11.shm_seg = seg;
+  g_x11.shm_ptr = ptr;
+  g_x11.shm_size = size;
+  return true;
+}
+
+/// sends RGBA rows to a drawable with ShmPutImage
+/// false when MIT-SHM is missing or refused, then use window_x11_put_image
+export fn window_x11_shm_put(drawable: int64, gc: int64, depth: int64, rgba: uint8*, iw: int32, ih: int32, stride: int32, premultiply: bool) -> bool {
+  if (!g_x11.shm_ok || g_x11.dead) {
+    return false;
+  }
+  // the server must be done with the last image before we write over it
+  window_x11_shm_wait();
+  if (!shm_reserve((int64)iw * (int64)ih * 4)) {
+    g_x11.shm_ok = false;
+    return false;
+  }
+  window_to_bgra((uint8*)g_x11.shm_ptr, rgba, (int64)stride, (int64)iw, (int64)ih, premultiply);
+  var r: uint8[40];
+  window_x11_req(&r[0], g_x11.shm_major, 3, 40);     // ShmPutImage
+  window_wr32(&r[0], 4, drawable);
+  window_wr32(&r[0], 8, gc);
+  window_wr16(&r[0], 12, (int64)iw);
+  window_wr16(&r[0], 14, (int64)ih);
+  window_wr16(&r[0], 20, (int64)iw);
+  window_wr16(&r[0], 22, (int64)ih);
+  r[28] = (uint8)depth;
+  r[29] = (uint8)2;                                  // ZPixmap
+  r[30] = (uint8)1;                                  // send ShmCompletion
+  window_wr32(&r[0], 32, g_x11.shm_seg);
+  g_x11.shm_seq = window_x11_send(&r[0], 40);
+  g_x11.shm_busy = true;
+  return true;
 }
 
 export fn window_x11_create_gc(drawable: int64) -> int64 {

@@ -41,6 +41,11 @@ struct ShmBuf {
   id: int64;
   ptr: int64;
   size: int64;
+  w: int32;
+  h: int32;
+  format: int64;
+  busy: bool;                // attached until the compositor releases it
+  keep: bool;                // a window frame, reused after release
 }
 
 export struct WindowWlWin {
@@ -66,6 +71,7 @@ export struct WindowWlWin {
   cursor_surface: int64;
   cursor_hx: int32; cursor_hy: int32;
   cursor_img: bool;
+  frames: ShmBuf*[3];
 }
 
 struct WlState {
@@ -182,6 +188,9 @@ fn shm_buffer(width: int32, height: int32, format: int64, out_ptr: int64*) -> in
   var sb: ShmBuf* = new ShmBuf;
   var buf: int64 = window_wl_new_id(WL_BUFFER, (rawptr)sb);
   sb->id = buf; sb->ptr = ptr; sb->size = size;
+  sb->w = width;
+  sb->h = height;
+  sb->format = format;
   window_wl_begin(pool, 0);
   window_wl_u32(buf); window_wl_u32(0); window_wl_u32((int64)width); window_wl_u32((int64)height);
   window_wl_u32(stride); window_wl_u32(format);
@@ -192,13 +201,56 @@ fn shm_buffer(width: int32, height: int32, format: int64, out_ptr: int64*) -> in
   return buf;
 }
 
+fn free_buffer(sb: ShmBuf*) {
+  destroy(sb->id, 0);
+  syscall(11, sb->ptr, sb->size);    // munmap
+  free(sb);
+}
+
 fn buffer_release(id: int64) {
   var sb: ShmBuf* = (ShmBuf*)window_wl_data(id);
-  destroy(id, 0);
-  if (sb != 0) {
-    syscall(11, sb->ptr, sb->size);
-    free(sb);
+  if (sb == 0) {
+    destroy(id, 0);
+    return;
   }
+  if (sb->keep) {
+    sb->busy = false;
+    return;
+  }
+  free_buffer(sb);
+}
+
+// a released frame of this size, else a new buffer
+fn frame_buffer(x: WindowWlWin*, iw: int32, ih: int32, format: int64) -> ShmBuf* {
+  var slot: int64 = -1;
+  for i: int64 in 0..3 {
+    var sb: ShmBuf* = x->frames[i];
+    if (sb == 0) {
+      slot = i;
+      continue;
+    }
+    if (sb->busy) {
+      continue;
+    }
+    if (sb->w == iw && sb->h == ih && sb->format == format) {
+      return sb;
+    }
+    free_buffer(sb);
+    x->frames[i] = (ShmBuf*)0;
+    slot = i;
+  }
+  var ptr: int64 = 0;
+  var id: int64 = shm_buffer(iw, ih, format, &ptr);
+  if (id == 0) {
+    return (ShmBuf*)0;
+  }
+  var nb: ShmBuf* = (ShmBuf*)window_wl_data(id);
+  // with all three frames held by the compositor this one is freed on release
+  if (slot >= 0) {
+    nb->keep = true;
+    x->frames[slot] = nb;
+  }
+  return nb;
 }
 
 // ---------- scale ----------
@@ -244,26 +296,18 @@ fn present(w: Window*, rgba: uint8*, iw: int32, ih: int32, stride: int32) -> boo
   var x: WindowWlWin* = ww(w);
   var format: int64 = 1;                                            // XRGB8888
   if (x->transparent) { format = 0; }                               // ARGB8888
-  var ptr: int64 = 0;
-  var buf: int64 = shm_buffer(iw, ih, format, &ptr);
-  if (buf == 0) { window_set_error("cannot make a shared-memory buffer"); return false; }
-  var dst: uint8* = (uint8*)ptr;
-  for y: int64 in 0..(int64)ih {
-    var srow: int64 = y * (int64)stride;
-    var drow: int64 = y * (int64)iw * 4;
-    for i: int64 in 0..(int64)iw {
-      if (rgba == 0) {
-        dst[drow + i * 4] = (uint8)0; dst[drow + i * 4 + 1] = (uint8)0; dst[drow + i * 4 + 2] = (uint8)0; dst[drow + i * 4 + 3] = (uint8)255;
-        continue;
-      }
-      var a: int64 = (int64)rgba[srow + i * 4 + 3];
-      var r: int64 = (int64)rgba[srow + i * 4];
-      var g: int64 = (int64)rgba[srow + i * 4 + 1];
-      var b: int64 = (int64)rgba[srow + i * 4 + 2];
-      if (x->transparent) { r = r * a / 255; g = g * a / 255; b = b * a / 255; } else { a = 255; }
-      dst[drow + i * 4] = (uint8)b; dst[drow + i * 4 + 1] = (uint8)g; dst[drow + i * 4 + 2] = (uint8)r; dst[drow + i * 4 + 3] = (uint8)a;
+  var sb: ShmBuf* = frame_buffer(x, iw, ih, format);
+  if (sb == 0) { window_set_error("cannot make a shared-memory buffer"); return false; }
+  if (rgba == 0) {
+    var d: uint32* = (uint32*)sb->ptr;
+    for i: int64 in 0..(int64)iw * (int64)ih {
+      d[i] = 0xFF000000;
     }
+  } else {
+    window_to_bgra((uint8*)sb->ptr, rgba, (int64)stride, (int64)iw, (int64)ih, x->transparent);
   }
+  sb->busy = true;
+  var buf: int64 = sb->id;
   var is: int32 = int_scale(w);
   if (g_s.compositor_v >= 3) { req1(x->surface, 8, (int64)is); }           // set_buffer_scale
   if (x->viewport != 0) {
@@ -1260,6 +1304,11 @@ export fn window_wl_destroy(w: Window*) {
     destroy(x->cursor_surface, 0);
     destroy(x->surface, 0);
     roundtrip();
+  }
+  for i: int64 in 0..3 {
+    if (x->frames[i] != 0) {
+      free_buffer(x->frames[i]);
+    }
   }
   free(x);
   w->plat = (rawptr)0;

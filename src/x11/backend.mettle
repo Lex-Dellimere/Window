@@ -941,7 +941,10 @@ export fn window_x11_blit(w: Window*, rgba: uint8*, iw: int32, ih: int32, stride
   var x: WindowX11Win* = xw(w);
   if (!g_x11.blit_ok && x->depth != 32) { window_set_error("the X server's pixel format is not 32-bit BGRX"); return false; }
   if (x->gc == 0) { x->gc = window_x11_create_gc(x->xid); }
-  window_x11_put_image(x->xid, x->gc, x->depth, rgba, iw, ih, stride, x->depth == 32);
+  var pm: bool = x->depth == 32;
+  if (!window_x11_shm_put(x->xid, x->gc, x->depth, rgba, iw, ih, stride, pm)) {
+    window_x11_put_image(x->xid, x->gc, x->depth, rgba, iw, ih, stride, pm);
+  }
   return !g_x11.dead;
 }
 

@@ -13,6 +13,7 @@
 | Monitors on X11 | The X Resize, Rotate and Reflect Extension (RandR) 1.5 |
 | Raw mouse motion on X11 | The X Input Extension, Version 2 |
 | RGBA cursors on X11 | The X Rendering Extension 0.11 |
+| Blits on X11 | MIT-SHM, The MIT Shared Memory Extension 1.2 |
 | Wayland wire format | The Wayland Protocol, "Wire Format" chapter; wayland.xml |
 | Wayland windows and extras | xdg-shell, xdg-decoration-unstable-v1, cursor-shape-v1, fractional-scale-v1, viewporter, relative-pointer-unstable-v1, pointer-constraints-unstable-v1, text-input-unstable-v3, xdg-activation-v1 (wayland-protocols) |
 | Keymaps on Wayland | XKB keymap text format v1, as written by libxkbcommon |

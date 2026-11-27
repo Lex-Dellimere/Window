@@ -77,7 +77,13 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
 
   var px: uint8* = (uint8*)malloc(400 * 300 * 4);
   for i: int64 in 0..400 * 300 * 4 { px[i] = (uint8)200; }
+  px[0] = (uint8)10;
+  px[1] = (uint8)20;
+  px[2] = (uint8)30;
+  px[3] = (uint8)40;
   check(window_blit(w, px, 400, 300, 1600), "blit");
+  var kept: uint8* = ((WindowW32Win*)w->plat)->px;
+  check(kept[0] == (uint8)30 && kept[1] == (uint8)20 && kept[2] == (uint8)10 && kept[3] == (uint8)40, "blit keeps BGRA for WM_PAINT");
   window_set_icon(w, px, 16, 16);
   check(window_set_cursor_image(w, px, 16, 16, 1, 1), "image cursor");
   free(px);

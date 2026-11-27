@@ -16,6 +16,9 @@ Extensions, each optional:
 - XInputExtension 2.0: raw mouse motion for `WINDOW_CURSOR_LOCKED`. Without
   it the pointer is warped back to the centre and the distance reported.
 - RENDER: RGBA cursors.
+- MIT-SHM 1.2 or newer, so `window_blit` writes into a memfd the server
+  maps and sends only a short request. Without it the pixels go through the
+  socket with PutImage.
 
 Window manager hints follow ICCCM and EWMH. Without a window manager (a bare
 Xvfb, a kiosk) fullscreen and maximize resize the window directly.

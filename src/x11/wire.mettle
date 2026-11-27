@@ -39,6 +39,16 @@ export struct WindowX11 {
   xi_ok: bool; xi_opcode: int64;
   randr_ok: bool; randr_major: int64; randr_event: int64;
   render_ok: bool; render_major: int64; argb_format: int64;
+  shm_ok: bool;
+  shm_major: int64;
+  shm_event: int64;
+  shm_seg: int64;                  // shared image segment, 0 until the first blit
+  shm_ptr: int64;
+  shm_size: int64;
+  shm_busy: bool;                  // the server is still reading the segment
+  shm_seq: int64;
+  put_buf: uint8*;                 // PutImage request, kept between frames
+  put_cap: int64;
   font_cursors: int64[16];
   blank_cursor: int64;
   // atoms
@@ -83,6 +93,41 @@ fn write_all(p: uint8*, n: int64) -> bool {
 /// Sends one request; returns its sequence number (16 bits).
 export fn window_x11_send(p: uint8*, n: int64) -> int64 {
   write_all(p, n);
+  g_x11.seq = (g_x11.seq + 1) & 65535;
+  return g_x11.seq;
+}
+
+/// sends one request with a file descriptor beside it, returns its sequence number
+export fn window_x11_send_fd(p: uint8*, n: int64, fd: int64) -> int64 {
+  var iov: int64[2];
+  iov[0] = (int64)p;
+  iov[1] = n;
+  // one cmsghdr with SOL_SOCKET and SCM_RIGHTS
+  var cbuf: uint8[24];
+  window_zero(&cbuf[0], 24);
+  window_wr32(&cbuf[0], 0, 20);
+  window_wr32(&cbuf[0], 8, 1);
+  window_wr32(&cbuf[0], 12, 1);
+  window_wr32(&cbuf[0], 16, fd);
+  var msg: int64[7];
+  msg[0] = 0;
+  msg[1] = 0;
+  msg[2] = (int64)&iov[0];
+  msg[3] = 1;
+  msg[4] = (int64)&cbuf[0];
+  msg[5] = 24;
+  msg[6] = 0;
+  var r: int64 = -4;
+  while (!g_x11.dead && r == -4) {
+    r = syscall(46, g_x11.fd, &msg[0], 0x4000);    // sendmsg with MSG_NOSIGNAL
+    if (r <= 0 && r != -4) {
+      g_x11.dead = true;
+    }
+  }
+  // the fd went with the first byte
+  if (r > 0 && r < n) {
+    write_all(&p[r], n - r);
+  }
   g_x11.seq = (g_x11.seq + 1) & 65535;
   return g_x11.seq;
 }
@@ -184,6 +229,10 @@ export fn window_x11_rq_peek() -> uint8* {
 fn note_error(e: uint8*) {
   g_x11.err_code = (int64)e[1];
   g_x11.err_seq = window_rd16(e, 2);
+  // a failed ShmPutImage sends no ShmCompletion
+  if (g_x11.err_seq == g_x11.shm_seq) {
+    g_x11.shm_busy = false;
+  }
 }
 
 // Handler for selection traffic while waiting (set by x11/select so a paste from
@@ -193,6 +242,10 @@ export var g_x11_sel_hook: fn(uint8*) -> bool;
 fn park(e: uint8*) {
   var t: int64 = (int64)e[0] & 127;
   if (t == 0) { note_error(e); return; }
+  if (g_x11.shm_event != 0 && t == g_x11.shm_event) {
+    g_x11.shm_busy = false;    // ShmCompletion
+    return;
+  }
   if ((t == 29 || t == 30) && g_x11_sel_hook != 0) {
     if (g_x11_sel_hook(e)) { return; }
   }
@@ -225,6 +278,22 @@ export fn window_x11_read_pending() {
     var p: uint8* = read_packet(&hdr[0]);
     if (p != 0) { free(p); continue; }
     if (g_x11.dead) { break; }
+    park(&hdr[0]);
+  }
+}
+
+/// waits until the server has read the shared segment, parking events meanwhile
+export fn window_x11_shm_wait() {
+  var hdr: uint8[128];
+  while (g_x11.shm_busy && !g_x11.dead) {
+    var p: uint8* = read_packet(&hdr[0]);
+    if (p != 0) {
+      free(p);
+      continue;
+    }
+    if (g_x11.dead) {
+      break;
+    }
     park(&hdr[0]);
   }
 }
@@ -483,6 +552,18 @@ export fn window_x11_disconnect() {
   if (g_x11.rq != 0) { free(g_x11.rq); g_x11.rq = (uint8*)0; }
   if (g_x11.keymap != 0) { free(g_x11.keymap); g_x11.keymap = (uint8*)0; }
   if (g_x11.clip != 0) { free(g_x11.clip); g_x11.clip = (uint8*)0; }
+  if (g_x11.put_buf != 0) {
+    free(g_x11.put_buf);
+    g_x11.put_buf = (uint8*)0;
+    g_x11.put_cap = 0;
+  }
+  if (g_x11.shm_ptr != 0) {
+    syscall(11, g_x11.shm_ptr, g_x11.shm_size);    // munmap
+    g_x11.shm_ptr = 0;
+    g_x11.shm_size = 0;
+    g_x11.shm_seg = 0;
+  }
+  g_x11.shm_busy = false;
   g_x11.dead = true;
 }
 

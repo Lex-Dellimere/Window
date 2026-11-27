@@ -13,7 +13,7 @@ src/
     wire.mettle            the X11 connection: socket, auth, setup, requests, replies
     backend.mettle         windows, events, cursors, fullscreen, drawing
     select.mettle          clipboard (ICCCM) and drag and drop (XDND)
-    ext.mettle             XKB, RandR, XInput 2, RENDER
+    ext.mettle             XKB, RandR, XInput 2, RENDER, MIT-SHM
   wayland/
     wire.mettle            the Wayland wire format, object table, fd passing
     xkb.mettle             XKB keymap text reader and keysym lookup

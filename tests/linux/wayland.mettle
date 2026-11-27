@@ -221,6 +221,13 @@ fn handle(obj: int64, op: int64, body: uint8*, size: int64) {
         var bw: int64 = window_wl_arg_u32(&a);
         track(b, K_BUFFER);
         if (b > 0 && b < MAXO) { c_buf_pool[b] = c_pool_fd[obj]; c_buf_w[b] = bw; c_pool_fd[obj] = -1; }
+        log("new buffer {bw}");
+      }
+    }
+    case K_BUFFER: {
+      if (op == 0 && c_buf_pool[obj] >= 0) {
+        syscall(3, c_buf_pool[obj]);
+        c_buf_pool[obj] = -1;
       }
     }
     case K_WM: { if (op == 2) { c_xdg = window_wl_arg_u32(&a); track(c_xdg, K_XDG); } }
@@ -245,8 +252,6 @@ fn handle(obj: int64, op: int64, body: uint8*, size: int64) {
           var px: uint8[4];
           syscall(17, fd2, &px[0], 4, 0);                   // pread
           log("pixel {px[2]} {px[1]} {px[0]} width {c_buf_w[c_buffer]}");
-          syscall(3, fd2);
-          c_buf_pool[c_buffer] = -1;
           ev0(c_buffer, 0);
           c_buffer = 0;
           if (!c_mapped) { c_mapped = true; on_mapped(); }
@@ -345,6 +350,25 @@ fn read_text(path: string) -> string {
   return s;
 }
 
+fn count(hay: string, needle: string) -> int32 {
+  var h: int64 = (int64)hay.length;
+  var n: int64 = (int64)needle.length;
+  var c: int32 = 0;
+  for i: int64 in 0..h - n + 1 {
+    var ok: bool = true;
+    for k: int64 in 0..n {
+      if (hay.chars[i + k] != needle.chars[k]) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) {
+      c = c + 1;
+    }
+  }
+  return c;
+}
+
 fn contains(hay: string, needle: string) -> bool {
   var h: int64 = (int64)hay.length;
   var n: int64 = (int64)needle.length;
@@ -421,6 +445,15 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   var img: uint8* = (uint8*)malloc(640 * 400 * 4);
   for i: int64 in 0..640 * 400 { img[i * 4] = (uint8)255; img[i * 4 + 1] = (uint8)0; img[i * 4 + 2] = (uint8)0; img[i * 4 + 3] = (uint8)255; }
   check(window_blit(w, img, 640, 400, 2560), "blit");
+  // more frames reuse the released buffers
+  for i: int64 in 0..640 * 400 {
+    img[i * 4] = (uint8)0;
+    img[i * 4 + 1] = (uint8)255;
+  }
+  for i in 0..4 {
+    pump(50);
+    check(window_blit(w, img, 640, 400, 2560), "blit green");
+  }
   free(img);
 
   // clipboard from another client (the compositor's offer)
@@ -452,6 +485,9 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   var log: string = read_text(sock + ".log");
   check(contains(log, "title wayland test"), "compositor saw the title");
   check(contains(log, "pixel 255 0 0 width 640"), "compositor saw red 640-wide pixels");
+  check(contains(log, "pixel 0 255 0 width 640"), "compositor saw green pixels 640 wide");
+  var made: int32 = count(log, "new buffer 640\n");
+  check(made <= 3, "six frames 640 wide in at most three buffers ({made})");
   var rmlog: uint8[128];
   cpath(sock + ".log", &rmlog[0]);
   syscall(87, &rmlog[0]);

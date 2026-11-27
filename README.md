@@ -51,7 +51,7 @@ fn main() -> int32 {
 | Pointer lock with raw motion, confine | yes (XInput 2) | yes (pointer-constraints, relative-pointer) | yes (raw input) | - |
 | Clipboard (UTF-8 text) | yes (ICCCM, INCR receive) | yes | yes | in memory |
 | Drag and drop in (files, text) | yes (XDND 5) | yes | files (shell32) | - |
-| Software drawing (`window_blit`) | yes (PutImage) | yes (wl_shm) | yes (GDI) | accepted |
+| Software drawing (`window_blit`) | yes (MIT-SHM, else PutImage) | yes (wl_shm) | yes (GDI) | accepted |
 | OpenGL through Glint | yes | through XWayland (see [docs/glint.md](docs/glint.md)) | yes (WGL) | - |
 | Gamepads with hotplug and rumble | evdev | evdev | XInput | evdev on Linux |
 

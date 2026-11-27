@@ -977,13 +977,7 @@ export fn window_w32_blit(w: Window*, rgba: uint8*, iw: int32, ih: int32, stride
     x->px = (uint8*)malloc((int64)iw * (int64)ih * 4);
     x->px_w = iw; x->px_h = ih;
   }
-  for y: int64 in 0..(int64)ih {
-    var s: uint8* = &rgba[y * (int64)stride];
-    var d: uint8* = &x->px[y * (int64)iw * 4];
-    for i: int64 in 0..(int64)iw {
-      d[i * 4] = s[i * 4 + 2]; d[i * 4 + 1] = s[i * 4 + 1]; d[i * 4 + 2] = s[i * 4]; d[i * 4 + 3] = s[i * 4 + 3];
-    }
-  }
+  window_to_bgra(x->px, rgba, (int64)stride, (int64)iw, (int64)ih, false);
   var hdc: int64 = window_w32_GetDC(x->hwnd);
   paint(w, hdc);
   window_w32_ReleaseDC(x->hwnd, hdc);

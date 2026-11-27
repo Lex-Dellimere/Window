@@ -584,3 +584,50 @@ export fn window_wr32(b: uint8*, o: int64, v: int64) {
 }
 export fn window_pad4(n: int64) -> int64 { return (n + 3) & ~3; }
 export fn window_zero(b: uint8*, n: int64) { for i: int64 in 0..n { b[i] = (uint8)0; } }
+
+// ---------- pixels ----------
+// one RGBA row to BGRA
+fn swap_row(d: uint32*, s: uint32*, n: int64) {
+  for i: int64 in 0..n {
+    var p: uint32 = s[i];
+    d[i] = (p & 0xFF00FF00) | ((p >> 16) & 0xFF) | ((p & 0xFF) << 16);
+  }
+}
+
+// adds up missing alpha so the loop vectorizes
+fn opaque_row(s: uint32*, n: int64) -> bool {
+  var clear: uint32 = 0;
+  for i: int64 in 0..n {
+    clear = clear + (~s[i] >> 24);
+  }
+  return clear == 0;
+}
+
+fn premul_row(d: uint32*, s: uint32*, n: int64) {
+  for i: int64 in 0..n {
+    var p: uint32 = s[i];
+    var a: uint32 = p >> 24;
+    if (a != (uint32)255) {
+      // c * a / 255 with no divide, exact for bytes, R and B in one multiply
+      var rb: uint32 = (p & 0x00FF00FF) * a;
+      var g: uint32 = ((p >> 8) & 0xFF) * a;
+      rb = ((rb + ((rb >> 8) & 0x00FF00FF) + 0x00010001) >> 8) & 0x00FF00FF;
+      g = ((g + (g >> 8) + 1) >> 8) << 8;
+      p = (a << 24) | g | rb;
+    }
+    d[i] = (p & 0xFF00FF00) | ((p >> 16) & 0xFF) | ((p & 0xFF) << 16);
+  }
+}
+
+/// RGBA rows to tightly packed BGRA, premultiplied by alpha when asked
+export fn window_to_bgra(dst: uint8*, src: uint8*, stride: int64, w: int64, rows: int64, premultiply: bool) {
+  for j: int64 in 0..rows {
+    var s: uint32* = (uint32*)&src[j * stride];
+    var d: uint32* = (uint32*)&dst[j * w * 4];
+    if (premultiply && !opaque_row(s, w)) {
+      premul_row(d, s, w);
+    } else {
+      swap_row(d, s, w);
+    }
+  }
+}
