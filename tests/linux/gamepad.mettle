@@ -1,5 +1,4 @@
-// a made up evdev pad fed through a pipe, the Linux default layout, an
-// SDL_GameControllerDB mapping and an unplug
+// a made up evdev pad fed through a pipe: default layout, database mapping, unplug
 import "std/io";
 import "std/mem";
 import "../../src/window.mettle";
@@ -115,17 +114,14 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   send(3, 0x11, 0);
   check(next(WINDOW_EV_GAMEPAD_UP, &ev) && ev.button == WINDOW_PAD_DPAD_UP, "hat centre");
 
-  // a database line swaps a and b, which are raw buttons 0 (0x130) and 1 (0x131)
   var db: string = "# test\n030000005e0400008e02000014010000,Swapped,a:b1,b:b0,leftx:a0,lefty:a1,platform:Linux,\n0300000000000000000000000000000,Broken,a:b0\n030000005e0400008e02000014010000,Other OS,a:b5,platform:Windows,\n";
   check(window_gamepad_add_mappings(db) == 1, "one mapping added");
   send(1, 0x131, 1);
   check(next(WINDOW_EV_GAMEPAD_DOWN, &ev) && ev.button == WINDOW_PAD_SOUTH, "mapped: BTN_EAST is now south");
 
-  // broken mappings never crash
   var junk: string = "zz,,,,a:\n0300000000000000000000000000000000,x,a:b999999,b:h9.9,leftx:+a,:,\n";
   check(window_gamepad_add_mappings(junk) == 0, "junk mapping rejected");
 
-  // closing the pipe unplugs the pad
   syscall(3, g_wfd);
   check(next(WINDOW_EV_GAMEPAD_REMOVED, &ev) && ev.pad == p, "removed event");
   check(!window_gamepad_connected(p), "disconnected");

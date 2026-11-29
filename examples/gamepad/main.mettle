@@ -1,5 +1,4 @@
-// prints pads as they connect and every button and stick move, with no window
-// --seconds N stops after N seconds
+// prints pad connects and every button and stick move, with no window
 import "std/io";
 import "std/conv";
 import "window/window";
@@ -13,7 +12,6 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     println("{window_error()}");
     return 1;
   }
-  // pads already plugged in arrive as GAMEPAD_ADDED events too
   if (window_gamepad_count() == 0) {
     println("no gamepads yet; plug one in");
   }

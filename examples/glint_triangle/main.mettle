@@ -1,6 +1,4 @@
-// a window with its input from window and its GL context from Glint
-// it runs until closed, or for N frames with --frames N and then prints the
-// centre pixel for the tests
+// a window with a GL context from Glint that draws a triangle
 import "std/io";
 import "std/conv";
 import "window/window";
@@ -18,7 +16,6 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   cfg.title = "window + Glint";
   cfg.w = 640;
   cfg.h = 480;
-  // on X11 the window needs a visual the GL driver can draw to
   var visual: int64 = 0;
   var depth: int32 = 0;
   if (glint_x11_visual(&gcfg, &visual, &depth)) {

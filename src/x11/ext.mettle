@@ -1,9 +1,4 @@
 // the X extensions in use, each optional
-//   XKEYBOARD 1.0 for detectable auto repeat
-//   RANDR 1.5 for monitors and their changes
-//   XInputExtension 2.0 for raw mouse motion while the pointer is locked
-//   RENDER 0.11 for colour cursors
-//   MIT-SHM 1.2 for blits through a shared memfd
 import "std/mem";
 import "../core/types.mettle";
 import "wire.mettle";
@@ -123,7 +118,6 @@ export fn window_x11_ext_init() {
   }
 }
 
-// ---------- monitors ----------
 fn work_area(out: int64*) -> bool {
   if (g_x11.a_workarea == 0) {
     return false;
@@ -339,7 +333,6 @@ export fn window_x11_refresh_monitors() {
   window_set_monitors(list, n);
 }
 
-// ---------- raw motion ----------
 /// turns XI_RawMotion on or off, false without XInput 2
 export fn window_x11_raw_motion(on: bool) -> bool {
   if (!g_x11.xi_ok) {
@@ -358,7 +351,6 @@ export fn window_x11_raw_motion(on: bool) -> bool {
   return true;
 }
 
-/// a GenericEvent, of which only XI_RawMotion is used
 export fn window_x11_generic_event(e: uint8*) {
   if (!g_x11.xi_ok || (int64)e[1] != g_x11.xi_opcode) {
     return;
@@ -403,8 +395,6 @@ export fn window_x11_generic_event(e: uint8*) {
   }
 }
 
-// ---------- images ----------
-/// sends RGBA rows to a drawable with PutImage
 export fn window_x11_put_image(drawable: int64, gc: int64, depth: int64, rgba: uint8*, iw: int32, ih: int32, stride: int32, premultiply: bool) {
   var row_bytes: int64 = (int64)iw * 4;
   var max_rows: int64 = (g_x11.max_req * 4 - 24) / row_bytes;
@@ -543,7 +533,6 @@ export fn window_x11_create_gc(drawable: int64) -> int64 {
   return gc;
 }
 
-// ---------- colour cursors ----------
 /// a cursor from RGBA pixels, 0 without RENDER
 export fn window_x11_render_cursor(rgba: uint8*, cw: int32, ch: int32, hx: int32, hy: int32) -> int64 {
   if (!g_x11.render_ok) {

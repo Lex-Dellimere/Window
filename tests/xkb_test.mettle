@@ -1,5 +1,4 @@
-// the XKB parser on US and German keymaps compiled by xkbcomp from xkeyboard-config,
-// then on broken copies of them
+// the XKB parser on US and German keymaps and on broken copies of them
 import "std/io";
 import "std/mem";
 import "../src/window.mettle";
@@ -51,7 +50,6 @@ fn main() -> int32 {
   check(window_keysym_from_name("0xff0d".chars, 6) == 0xFF0D, "name 0xff0d");
   check(window_keysym_from_name("NotAKeysym".chars, 10) == 0, "unknown name");
 
-  // cut and flipped keymaps must never crash
   var buf: uint8* = (uint8*)malloc((int64)DE.length);
   var m: WindowXkbMap* = new WindowXkbMap;
   var cut: int64 = 0;

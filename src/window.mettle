@@ -1,6 +1,4 @@
 // windows, input, clipboard and monitors for Mettle
-// the backend is picked at the first call, Wayland or X11 on Linux, Win32 on
-// Windows, or headless (WINDOW_BACKEND=headless or window_init_backend)
 import "std/mem";
 import "core/keys.mettle";
 import "core/types.mettle";
@@ -138,7 +136,6 @@ export fn window_destroy(w: Window*) {
   free(w);
 }
 
-// ---------- the event loop ----------
 fn take(ev: WindowEvent*) -> bool {
   while (window_queue_pop(ev)) {
     if (ev->kind != WINDOW_EV_NONE) {
@@ -245,7 +242,6 @@ export fn window_inject(ev: WindowEvent*) {
   window_push_event(&e);
 }
 
-// ---------- window state ----------
 export fn window_should_close(w: Window*) -> bool {
   return w == 0 || w->should_close;
 }
@@ -391,7 +387,6 @@ export fn window_native(w: Window*, out: WindowNative*) -> bool {
   return window_plat_native(w, out);
 }
 
-// ---------- keyboard ----------
 /// true while the physical key (WINDOW_KEY_*) is held
 export fn window_key_down(w: Window*, scancode: int32) -> bool {
   if (w == 0 || scancode <= 0 || scancode >= 256) {
@@ -425,7 +420,6 @@ export fn window_text_input_rect(w: Window*, x: int32, y: int32, width: int32, h
   window_plat_text_rect(w, x, y, width, height);
 }
 
-// ---------- mouse ----------
 export fn window_mouse_position(w: Window*, x: float64*, y: float64*) {
   *x = w->mouse_x;
   *y = w->mouse_y;
@@ -479,7 +473,6 @@ export fn window_set_double_click_time(us: int64) {
   g_window.double_click_us = us;
 }
 
-// ---------- clipboard ----------
 /// puts UTF-8 text on the clipboard, owned by w
 export fn window_clipboard_set(w: Window*, text: string) {
   window_plat_clipboard_set(w, text.chars, (int64)text.length);
@@ -491,7 +484,6 @@ export fn window_clipboard_get(w: Window*) -> string {
   return window_plat_clipboard_get(w);
 }
 
-// ---------- monitors ----------
 export fn window_monitor_count() -> int32 {
   if (!window_init()) {
     return 0;

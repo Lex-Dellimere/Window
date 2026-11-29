@@ -1,6 +1,4 @@
-// a window drawn in software that prints every input event
-// F toggles fullscreen, L locks the mouse for mouse look, Escape quits
-// --frames N draws N frames and exits, for the tests
+// prints every input event in a software drawn window, F fullscreen, L mouse lock, Escape quits
 import "std/io";
 import "std/mem";
 import "std/conv";
@@ -124,7 +122,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     if (frames > 0 && t >= frames) {
       break;
     }
-    window_sleep_ms(16);                          // about 60 frames a second, as there is no GPU swap to pace us
+    window_sleep_ms(16);
   }
   free(px);
   window_destroy(win);

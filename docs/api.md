@@ -94,18 +94,7 @@ A `WindowEvent` has `kind`, `win`, `time_us`, `key`, `scancode`, `mods`,
 | `window_text_input_rect(w, x, y, width, height)` | Tells the IME where the text cursor is |
 | `window_key_name(key) -> string` | Names a key, "A", "Enter" or "Left Shift" |
 
-The key codes are USB HID usages. They are `WINDOW_KEY_A` to `WINDOW_KEY_Z`,
-`WINDOW_KEY_0` to `WINDOW_KEY_9`, `WINDOW_KEY_F1` to `WINDOW_KEY_F12`,
-`WINDOW_KEY_F13` to `WINDOW_KEY_F24` at 104 to 115, and `ENTER`, `ESCAPE`,
-`BACKSPACE`, `TAB`, `SPACE`, `MINUS`, `EQUAL`, `LEFT_BRACKET`, `RIGHT_BRACKET`,
-`BACKSLASH`, `NONUS_HASH`, `SEMICOLON`, `APOSTROPHE`, `GRAVE`, `COMMA`,
-`PERIOD`, `SLASH`, `CAPS_LOCK`, `PRINT_SCREEN`, `SCROLL_LOCK`, `PAUSE`,
-`INSERT`, `HOME`, `PAGE_UP`, `DELETE`, `END`, `PAGE_DOWN`, `RIGHT`, `LEFT`,
-`DOWN`, `UP`, `NUM_LOCK`, `KP_DIVIDE`, `KP_MULTIPLY`, `KP_MINUS`, `KP_PLUS`,
-`KP_ENTER`, `KP_0` to `KP_9`, `KP_PERIOD`, `KP_EQUAL`, `KP_COMMA`,
-`NONUS_BACKSLASH`, `MENU`, `POWER`, `MUTE`, `VOLUME_UP`, `VOLUME_DOWN`,
-`INTL1` to `INTL6`, `LANG1` to `LANG5`, `LEFT_CTRL`, `LEFT_SHIFT`, `LEFT_ALT`,
-`LEFT_SUPER`, `RIGHT_CTRL`, `RIGHT_SHIFT`, `RIGHT_ALT` and `RIGHT_SUPER`.
+The key codes are USB HID usages named `WINDOW_KEY_A` to `WINDOW_KEY_Z`, `WINDOW_KEY_0` to `WINDOW_KEY_9`, `WINDOW_KEY_F1` to `WINDOW_KEY_F24`, and the rest of the keyboard by name, such as `ENTER`, `ESCAPE`, `LEFT_SHIFT`, `KP_ENTER` and `VOLUME_UP`. The full list is in `src/core/keys.mettle`.
 
 Backends and tools also use `window_evdev_to_key`, `window_keysym_to_key`,
 `window_keysym_to_ucs`, `window_ucs_to_keysym`, `window_keysym_is_dead`,

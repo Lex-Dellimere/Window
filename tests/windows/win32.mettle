@@ -1,5 +1,4 @@
-// the Win32 backend, with input posted as window messages so the window
-// procedure's translation is what gets tested, on a private Xvfb under wine
+// the Win32 backend under wine on a private Xvfb, input posted as window messages
 import "std/io";
 import "std/mem";
 import "../../src/window.mettle";
@@ -59,7 +58,6 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
 
   window_w32_PostMessageW(h, 256, 0x41, (0x1E << 16) | 1);              // WM_KEYDOWN of 'A'
   check(wait_kind(w, WINDOW_EV_KEY_DOWN, 1000, &ev) && ev.key == WINDOW_KEY_A && ev.scancode == WINDOW_KEY_A, "key A down");
-  // TranslateMessage turns the key down into WM_CHAR 'a'
   check(wait_kind(w, WINDOW_EV_TEXT, 1000, &ev) && ev.text[0] == (uint8)97, "text a from TranslateMessage");
   window_w32_PostMessageW(h, 258, 0xD83D, 1);                           // the surrogate pair of U+1F600
   window_w32_PostMessageW(h, 258, 0xDE00, 1);
@@ -117,7 +115,6 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   window_set_fullscreen(w, WINDOW_WINDOWED, -1);
   check(wait_kind(w, WINDOW_EV_RESIZE, 2000, &ev) && ev.fb_w == 400 && ev.fb_h == 300, "back to windowed");
 
-  // a drop as Explorer sends it, an HDROP of DROPFILES and wide paths in WM_DROPFILES
   var p1: string = "C:\\tmp\\a b.txt";
   var p2: string = "C:\\données.txt";
   var w1: uint16* = window_w32_wide(p1.chars, (int64)p1.length);

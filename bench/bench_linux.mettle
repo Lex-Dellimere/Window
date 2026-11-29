@@ -1,6 +1,5 @@
-// times the hot paths, run it from a release build
+// times the hot paths, run it from a release build with a display such as ":97" to time opening a window
 //   mbuild build -r && build/linux/release/bench [DISPLAY]
-// with a display such as an Xvfb on ":97" it also times opening a window
 import "std/io";
 import "std/mem";
 import "std/conv";
@@ -24,7 +23,6 @@ export fn bench_main(argc: int32, argv: cstring*) -> int32 {
   var ev: WindowEvent;
   while (window_poll(&ev)) { }
 
-  // the event queue with key and mouse events
   var n: int64 = 1000000;
   var t0: int64 = window_now_us();
   for i: int64 in 0..n {
@@ -47,7 +45,6 @@ export fn bench_main(argc: int32, argv: cstring*) -> int32 {
   var t1: int64 = window_now_us();
   println("event queue:      {rate(n, t1 - t0)} events/s");
 
-  // X11 MotionNotify translation, with the connection marked dead so nothing is sent
   var empty: WindowX11;
   g_x11 = empty;
   g_x11.dead = true;
@@ -74,7 +71,6 @@ export fn bench_main(argc: int32, argv: cstring*) -> int32 {
   w->plat = saved;
   println("X11 motion events: {rate(n, t1 - t0)} events/s");
 
-  // parsing the German keymap, then key lookups
   var m: WindowXkbMap* = new WindowXkbMap;
   t0 = window_now_us();
   for i in 0..20 {
@@ -92,7 +88,6 @@ export fn bench_main(argc: int32, argv: cstring*) -> int32 {
   window_destroy(w);
   window_shutdown();
 
-  // opening a window on a display
   if (argc >= 2) {
     var d: string = str_from_cstr(argv[1]);
     window_set_display(d);

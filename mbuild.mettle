@@ -1,5 +1,4 @@
-// the project file, src/window.mettle is the facade and each backend has its own folder
-// the tests are tests/<name>_test.mettle, run with `mbuild test` and `mbuild test -r`
+// src/window.mettle is the facade and each backend has its own folder
 import "mbuild/api";
 
 fn project() {

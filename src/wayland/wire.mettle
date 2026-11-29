@@ -1,7 +1,4 @@
 // the Wayland wire format over a Unix socket, fds passed with SCM_RIGHTS
-// no libwayland, messages are built and read here
-// every message is checked against its size and its object's interface, so a
-// broken compositor ends the connection but not the program
 import "std/mem";
 import "../core/types.mettle";
 
@@ -80,7 +77,6 @@ var g_srv_ids: int64[64];
 var g_srv_kinds: int32[64];
 var g_srv_data: rawptr[64];
 
-// ---------- object table ----------
 const WL_MAX_OBJS: int64 = 1048576;
 
 fn grow_objs(need: int64) -> bool {
@@ -117,7 +113,6 @@ fn grow_objs(need: int64) -> bool {
   return true;
 }
 
-/// a new client object id of the given kind
 export fn window_wl_new_id(kind: int32, data: rawptr) -> int64 {
   var id: int64 = 0;
   if (g_wl.nfree > 0) {
@@ -136,7 +131,6 @@ export fn window_wl_new_id(kind: int32, data: rawptr) -> int64 {
   return id;
 }
 
-/// registers an object the server made with a new_id in an event
 export fn window_wl_server_obj(id: int64, kind: int32, data: rawptr) {
   if (id <= 0 || id > 0xFFFFFFFF) {
     return;
@@ -202,7 +196,6 @@ export fn window_wl_data(id: int64) -> rawptr {
   return g_wl.objs[id].data;
 }
 
-/// forgets an object after a destructor request, its id comes back with delete_id
 export fn window_wl_forget(id: int64) {
   if (id >= 0xFF000000) {
     var s: int64 = srv_slot(id);
@@ -220,7 +213,6 @@ export fn window_wl_forget(id: int64) {
   g_wl.objs[id].data = (rawptr)0;
 }
 
-/// puts an id back for reuse after wl_display.delete_id
 export fn window_wl_release_id(id: int64) {
   if (id <= 1 || id >= g_wl.nobjs || id >= 0xFF000000) {
     return;
@@ -236,7 +228,6 @@ export fn window_wl_release_id(id: int64) {
   }
 }
 
-// ---------- connection ----------
 export fn window_wl_connect(path: string) -> bool {
   var empty: WindowWl;
   g_wl = empty;
@@ -309,8 +300,6 @@ export fn window_wl_disconnect() {
   g_wl.dead = true;
 }
 
-// ---------- requests ----------
-/// starts a request to obj with an opcode
 export fn window_wl_begin(obj: int64, opcode: int64) {
   g_wl.wlen = 8;
   g_wl.nwfds = 0;
@@ -353,7 +342,6 @@ export fn window_wl_string(s: string) {
   window_wl_str(s.chars, (int64)s.length);
 }
 
-/// a null string or object
 export fn window_wl_null() {
   window_wl_u32(0);
 }
@@ -365,7 +353,6 @@ export fn window_wl_fd(fd: int64) {
   }
 }
 
-/// sends the request built since window_wl_begin
 export fn window_wl_send() {
   if (g_wl.dead || g_wl.fd < 0) {
     return;
@@ -428,7 +415,6 @@ export fn window_wl_send() {
   }
 }
 
-// ---------- events ----------
 /// reads what the socket has, waiting up to timeout_ms, false when the connection died
 export fn window_wl_read(timeout_ms: int64) -> bool {
   if (g_wl.dead) {
@@ -502,7 +488,6 @@ export fn window_wl_read(timeout_ms: int64) -> bool {
   return true;
 }
 
-/// takes the oldest received fd, -1 when none came
 export fn window_wl_take_fd() -> int64 {
   if (g_wl.nfds == 0) {
     return -1;
@@ -537,8 +522,6 @@ export fn window_wl_next_message(obj: int64*, opcode: int64*, body: uint8**, siz
   return true;
 }
 
-// ---------- arguments ----------
-/// reads one message body, a read past the end gives 0 and sets bad
 export struct WindowWlArgs {
   p: uint8*;
   n: int64;

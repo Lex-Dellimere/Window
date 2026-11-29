@@ -1,5 +1,4 @@
 // a backend with no display for tests and servers
-// windows live in memory and events come from window_inject
 import "std/mem";
 import "../core/types.mettle";
 

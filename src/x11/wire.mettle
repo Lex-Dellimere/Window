@@ -1,7 +1,4 @@
 // an X11 client over a Unix socket, written from the X Window System Protocol, Version 11
-// no libX11 or xcb, just syscalls and our own request and reply code
-// every reply is checked against the bytes read, so a broken server can end the
-// connection but cannot crash the program
 import "std/mem";
 import "../core/types.mettle";
 
@@ -9,7 +6,6 @@ const X_RBUF = 65536;
 const X_RQCAP = 2048;                   // parked events
 export const WINDOW_X11_EV_SIZE = 128;  // bytes kept of each parked event, longer GenericEvents are cut
 
-/// the connection, one a process
 export struct WindowX11 {
   fd: int64;
   dead: bool;
@@ -133,7 +129,6 @@ export struct WindowX11 {
 
 export var g_x11: WindowX11;
 
-// ---------- socket ----------
 fn poll_one(fd: int64, events: int64, timeout_ms: int64) -> int64 {
   var pfd: uint8[8];
   window_wr32(&pfd[0], 0, fd);
@@ -318,7 +313,6 @@ fn read_packet(hdr: uint8*) -> uint8* {
   return (uint8*)0;
 }
 
-/// the length of a reply from window_x11_wait_reply
 export fn window_x11_reply_len(p: uint8*) -> int64 {
   return 32 + window_rd32(p, 4) * 4;
 }
@@ -334,7 +328,6 @@ fn rq_push(e: uint8*) {
   g_x11.rq_tail = g_x11.rq_tail + 1;
 }
 
-/// takes the oldest parked event into e
 export fn window_x11_rq_pop(e: uint8*) -> bool {
   if (g_x11.rq_head == g_x11.rq_tail) {
     return false;
@@ -347,7 +340,6 @@ export fn window_x11_rq_pop(e: uint8*) -> bool {
   return true;
 }
 
-/// the next parked event without taking it, or 0
 export fn window_x11_rq_peek() -> uint8* {
   if (g_x11.rq_head == g_x11.rq_tail) {
     return (uint8*)0;
@@ -413,7 +405,6 @@ export fn window_x11_wait_reply(seq: int64) -> uint8* {
   return (uint8*)0;
 }
 
-/// parks whatever the server has sent, without waiting
 export fn window_x11_read_pending() {
   var hdr: uint8[128];
   while (!g_x11.dead && window_x11_readable(0)) {
@@ -429,7 +420,6 @@ export fn window_x11_read_pending() {
   }
 }
 
-/// waits until the server has read the shared segment, parking events meanwhile
 export fn window_x11_shm_wait() {
   var hdr: uint8[128];
   while (g_x11.shm_busy && !g_x11.dead) {
@@ -457,14 +447,12 @@ export fn window_x11_sync() {
   }
 }
 
-/// a new id for a window, pixmap, cursor and so on
 export fn window_x11_new_id() -> int64 {
   var id: int64 = g_x11.id_base | (g_x11.id_next & g_x11.id_mask);
   g_x11.id_next = g_x11.id_next + 1;
   return id;
 }
 
-// ---------- connection ----------
 fn try_connect(path: uint8*, plen: int64, abstract: bool) -> bool {
   var fd: int64 = syscall(41, 1, 1 | 524288, 0);   // AF_UNIX, SOCK_STREAM with SOCK_CLOEXEC
   if (fd < 0) {
@@ -641,7 +629,6 @@ fn find_cookie(xauth: string, home: string, num: uint8*, nlen: int64, cookie: ui
   return best > 0;
 }
 
-/// parses the setup reply, every offset checked against n
 export fn window_x11_parse_setup(s: uint8*, n: int64) -> bool {
   if (n < 40) {
     return false;
@@ -870,8 +857,6 @@ export fn window_x11_disconnect() {
   g_x11.dead = true;
 }
 
-// ---------- common requests ----------
-/// starts a request in b with its opcode, data byte and length
 export fn window_x11_req(b: uint8*, op: int64, data: int64, bytes: int64) {
   window_zero(b, bytes);
   b[0] = (uint8)op;
@@ -1075,7 +1060,6 @@ export fn window_x11_query_extension(name: string, first_event: int64*) -> int64
   return major;
 }
 
-/// SendEvent of a ClientMessage to dest
 export fn window_x11_client_message(dest: int64, win: int64, mtype: int64, d0: int64, d1: int64, d2: int64, d3: int64, d4: int64, mask: int64) {
   var r: uint8[44];
   window_x11_req(&r[0], 25, 0, 44);
@@ -1093,7 +1077,6 @@ export fn window_x11_client_message(dest: int64, win: int64, mtype: int64, d0: i
   window_x11_send(&r[0], 44);
 }
 
-/// sends a raw 32 byte event to dest
 export fn window_x11_send_event(dest: int64, mask: int64, ev: uint8*) {
   var r: uint8[44];
   window_x11_req(&r[0], 25, 0, 44);
@@ -1105,7 +1088,6 @@ export fn window_x11_send_event(dest: int64, mask: int64, ev: uint8*) {
   window_x11_send(&r[0], 44);
 }
 
-// ---------- keyboard mapping ----------
 export fn window_x11_load_keymap() {
   if (g_x11.keymap != 0) {
     free(g_x11.keymap);
@@ -1257,7 +1239,6 @@ export fn window_x11_keysym(kc: int64, state: int64) -> int64 {
   return ks1;
 }
 
-// ---------- Xft.dpi ----------
 /// Xft.dpi from the root window's RESOURCE_MANAGER, 0 when it is not set
 export fn window_x11_xft_dpi() -> float32 {
   if (g_x11.a_resource_manager == 0) {

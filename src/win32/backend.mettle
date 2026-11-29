@@ -1,6 +1,4 @@
 // windows and input on Windows, written from the Win32 API documentation
-// the process asks for per-monitor DPI awareness v2, so the system speaks in
-// pixels and logical sizes work the same as on Linux
 import "std/mem";
 import "../core/keys.mettle";
 import "../core/types.mettle";
@@ -161,7 +159,6 @@ export fn window_w32_find(hwnd: int64) -> Window* {
   return (Window*)0;
 }
 
-// ---------- scancodes ----------
 // set 1 scancodes without the E0 prefix to HID usages
 const SC_TO_HID: uint8[128] = [
   0, 41, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 45, 46, 42, 43,
@@ -271,7 +268,6 @@ fn cur_mods() -> int32 {
   return m;
 }
 
-// ---------- DPI ----------
 fn window_dpi(hwnd: int64) -> int32 {
   if (g_w.get_dpi_for_window != 0 && hwnd != 0) {
     var f: fn(int64) -> uint32 = (fn(int64) -> uint32)g_w.get_dpi_for_window;
@@ -314,7 +310,6 @@ fn to_logical(v: int32, dpi: int32) -> int32 {
   return r;
 }
 
-// ---------- init ----------
 fn load_cursors() {
   var ids: int64[11] = [32512, 32513, 32649, 32515, 32514, 32644, 32645, 32642, 32643, 32646, 32648];
   for i in 0..11 {
@@ -395,7 +390,6 @@ export fn window_w32_wake() {
   }
 }
 
-// ---------- monitors ----------
 fn mon_cb(hmon: int64, hdc: int64, rect: rawptr, data: int64) -> int32 {
   if (g_mon_n >= 32) {
     return 0;
@@ -478,7 +472,6 @@ export fn window_w32_refresh_monitors() {
   g_mon_list = (WindowMonitor*)0;
 }
 
-// ---------- events ----------
 fn push(w: Window*, kind: int32) {
   var ev: WindowEvent;
   ev.kind = kind;
@@ -1068,7 +1061,6 @@ fn drop_files(w: Window*, hdrop: int64) {
   window_push_event(&ev);
 }
 
-// ---------- create and destroy ----------
 export fn window_w32_create(w: Window*, cfg: WindowConfig*) -> bool {
   var x: WindowW32Win* = new WindowW32Win;
   w->plat = (rawptr)x;
@@ -1240,7 +1232,6 @@ export fn window_w32_pump(timeout_ms: int32) {
   }
 }
 
-// ---------- window operations ----------
 export fn window_w32_set_title(w: Window*, s: string) {
   var t: uint16* = window_w32_wide(s.chars, (int64)s.length);
   window_w32_SetWindowTextW(ww(w)->hwnd, t);

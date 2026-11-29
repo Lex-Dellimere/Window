@@ -1,10 +1,7 @@
 // the public types and the state every backend fills in
-// backends hand WindowEvents to window_push_event, which keeps each window's
-// keys, mouse and size up to date the same way on every platform
 import "std/mem";
 import "keys.mettle";
 
-// ---------- event kinds ----------
 export const WINDOW_EV_NONE = 0;
 export const WINDOW_EV_CLOSE = 1;            // the user asked to close the window
 export const WINDOW_EV_RESIZE = 2;           // logical size in w, h and pixels in fb_w, fb_h
@@ -44,14 +41,12 @@ export const WINDOW_EV_MONITORS = 60;        // a monitor came, went or changed
 export const WINDOW_EV_WAKE = 61;            // window_wake was called
 export const WINDOW_EV_QUIT = 62;            // the display connection was lost
 
-// ---------- mouse buttons ----------
 export const WINDOW_BUTTON_LEFT = 1;
 export const WINDOW_BUTTON_MIDDLE = 2;
 export const WINDOW_BUTTON_RIGHT = 3;
 export const WINDOW_BUTTON_X1 = 4;
 export const WINDOW_BUTTON_X2 = 5;
 
-// ---------- cursors ----------
 export const WINDOW_CURSOR_ARROW = 0;
 export const WINDOW_CURSOR_TEXT = 1;
 export const WINDOW_CURSOR_HAND = 2;
@@ -71,14 +66,12 @@ export const WINDOW_CURSOR_HIDDEN = 1;       // hidden over the window
 export const WINDOW_CURSOR_LOCKED = 2;       // hidden, held in the window, raw motion for mouse look
 export const WINDOW_CURSOR_CONFINED = 3;     // shown and kept in the window
 
-// ---------- backends ----------
 export const WINDOW_BACKEND_AUTO = 0;
 export const WINDOW_BACKEND_X11 = 1;
 export const WINDOW_BACKEND_WAYLAND = 2;
 export const WINDOW_BACKEND_WIN32 = 3;
 export const WINDOW_BACKEND_HEADLESS = 4;
 
-// ---------- fullscreen ----------
 export const WINDOW_WINDOWED = 0;
 export const WINDOW_FULLSCREEN = 1;          // borderless over one monitor
 
@@ -237,7 +230,6 @@ export struct WindowSys {
 
 export var g_window: WindowSys;
 
-// ---------- errors ----------
 /// records why the last call failed, for window_error
 export fn window_set_error(msg: string) {
   var n: int64 = (int64)msg.length;
@@ -259,7 +251,6 @@ export fn window_error() -> string {
   return s;
 }
 
-// ---------- UTF-8 ----------
 /// writes cp as UTF-8 at out, returns the byte count, 0 for an invalid code point
 export fn window_utf8_encode(cp: uint32, out: uint8*) -> int32 {
   var c: int64 = (int64)cp;
@@ -336,7 +327,6 @@ export fn window_utf8_valid_prefix(s: uint8*, n: int64) -> int64 {
   return n;
 }
 
-// ---------- event queue ----------
 fn q_grow() {
   var cap: int64 = g_window.q_cap * 2;
   if (cap < 256) {
@@ -626,7 +616,6 @@ export fn window_push_codepoint(w: Window*, cp: uint32, ks: int64, mods: int32) 
   window_push_event(&ev);
 }
 
-// ---------- window list ----------
 export fn window_link(w: Window*) {
   g_window.next_id = g_window.next_id + 1;
   w->id = g_window.next_id;
@@ -657,7 +646,6 @@ export fn window_queue_forget(w: Window*) {
   }
 }
 
-// ---------- monitors ----------
 /// replaces the monitor list and takes ownership of list
 export fn window_set_monitors(list: WindowMonitor*, n: int32) {
   if (g_window.monitors != 0) {
@@ -673,7 +661,6 @@ export struct WindowBytes {
   len: int64;
 }
 
-// ---------- text/uri-list ----------
 fn hexval(c: int64) -> int64 {
   if (c >= 48 && c <= 57) {
     return c - 48;
@@ -739,7 +726,6 @@ export fn window_uri_list_to_paths(s: uint8*, n: int64, out: uint8*) -> int64 {
   return o;
 }
 
-// ---------- little endian bytes ----------
 export fn window_rd16(b: uint8*, o: int64) -> int64 {
   return (int64)b[o] | ((int64)b[o + 1] << 8);
 }
@@ -786,7 +772,6 @@ export fn window_zero(b: uint8*, n: int64) {
   }
 }
 
-// ---------- pixels ----------
 fn swap_row(d: uint32*, s: uint32*, n: int64) {
   for i: int64 in 0..n {
     var p: uint32 = s[i];

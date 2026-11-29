@@ -1,8 +1,5 @@
 // reads the XKB keymap text a compositor sends with wl_keyboard.keymap and
 // turns a key and modifier state into a keysym
-// it follows the XKB protocol for key types, levels and groups, and the text
-// format libxkbcommon writes, with its automatic types for keys that have none
-// bad input gives an empty or partial keymap and never a crash
 import "std/mem";
 import "../core/types.mettle";
 import "../core/keys.mettle";
@@ -46,7 +43,6 @@ export struct WindowXkbMap {
   level5: int32;
 }
 
-// ---------- keysym names ----------
 var g_ks_names: int64*;        // offset << 20 | length
 var g_ks_values: int32*;
 var g_ks_count: int64 = 0;
@@ -169,7 +165,6 @@ export fn window_keysym_from_name(s: uint8*, n: int64) -> int64 {
       return 0x01000000 | u;
     }
   }
-  // NoSymbol
   if (n == 8 && s[0] == (uint8)78 && s[1] == (uint8)111 && s[2] == (uint8)83) {
     return 0;
   }
@@ -192,7 +187,6 @@ export fn window_keysym_from_name(s: uint8*, n: int64) -> int64 {
   return 0;
 }
 
-// ---------- tokens ----------
 const T_END: int32 = 0;
 const T_IDENT: int32 = 1;      // names, numbers, keysyms
 const T_STRING: int32 = 2;
@@ -333,7 +327,6 @@ fn skip_stmt(l: Lexer*) {
   }
 }
 
-// ---------- key names ----------
 struct KeyNames {
   names: uint8[4096];          // 16 bytes for each keycode
   alias_from: uint8[2048];     // up to 128 aliases of 16 bytes
@@ -403,7 +396,6 @@ fn parse_int(l: Lexer*) -> int64 {
   return v;
 }
 
-// starts at '{'
 fn parse_keycodes(l: Lexer*, k: KeyNames*) {
   next(l);
   while (l->kind != T_END && !is_p(l, 125)) {
@@ -444,7 +436,6 @@ fn parse_keycodes(l: Lexer*, k: KeyNames*) {
   next(l);
 }
 
-// ---------- types ----------
 fn mod_bit(l: Lexer*) -> int32 {
   if (word(l, "Shift")) {
     return 1;
@@ -507,7 +498,6 @@ fn parse_level(l: Lexer*) -> int32 {
   var s: uint8* = &l->s[l->a];
   var n: int64 = l->len;
   var start: int64 = 0;
-  // "Level"
   if (n > 5 && (s[0] == (uint8)76 || s[0] == (uint8)108)) {
     start = 5;
   }
@@ -524,7 +514,6 @@ fn parse_level(l: Lexer*) -> int32 {
   return v;
 }
 
-// starts at the type's name
 fn parse_type(l: Lexer*, map: WindowXkbMap*) {
   if (l->kind != T_STRING || map->ntypes >= 48) {
     skip_stmt(l);
@@ -627,7 +616,6 @@ fn find_type_str(map: WindowXkbMap*, name: string) -> int32 {
   return find_type(map, name.chars, (int64)name.length);
 }
 
-// ---------- symbols ----------
 // [Group1] or [1]
 fn group_index(l: Lexer*) -> int32 {
   if (l->kind != T_IDENT) {
@@ -641,7 +629,6 @@ fn group_index(l: Lexer*) -> int32 {
   return 2;
 }
 
-// starts at '['
 fn parse_sym_list(l: Lexer*, key: WindowXkbKey*, g: int32) {
   next(l);
   var lv: int32 = 0;
@@ -677,7 +664,6 @@ fn parse_sym_list(l: Lexer*, key: WindowXkbKey*, g: int32) {
   next(l);
 }
 
-// starts at <NAME>
 fn parse_key(l: Lexer*, map: WindowXkbMap*, names: KeyNames*) {
   var code: int32 = -1;
   if (l->kind == T_KEYNAME) {
@@ -909,7 +895,6 @@ export fn window_xkb_parse(text: uint8*, n: int64, map: WindowXkbMap*) -> bool {
   return any;
 }
 
-// ---------- lookup ----------
 fn is_lower(ks: int64) -> bool {
   return (ks >= 97 && ks <= 122) || (ks >= 224 && ks <= 254 && ks != 247);
 }

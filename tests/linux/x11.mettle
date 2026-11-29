@@ -1,5 +1,4 @@
-// the X11 backend on a private Xvfb, with input sent through XTEST so it goes
-// through the server end to end, and the clipboard checked against xclip
+// the X11 backend on a private Xvfb, with input sent through XTEST
 import "std/io";
 import "std/mem";
 import "../../src/window.mettle";
@@ -110,13 +109,11 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   g_xtest = window_x11_query_extension("XTEST", &ev_base);
   check(g_xtest != 0, "XTEST present");
 
-  // monitors
   check(window_monitor_count() >= 1, "at least one monitor");
   var m: WindowMonitor;
   check(window_monitor(0, &m) && m.w == 1024 && m.h == 768, "monitor is 1024x768");
   check(m.primary, "a primary monitor");
 
-  // create
   var cfg: WindowConfig;
   window_config_default(&cfg);
   cfg.title = "x11 test ✓";
@@ -146,7 +143,6 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   window_position(w, &px, &py);
   check(px == 50 && py == 60, "position {px},{py}");
 
-  // resize and move
   window_set_size(w, 400, 300);
   check(wait_kind(w, WINDOW_EV_RESIZE, 2000, &ev) && ev.w == 400 && ev.h == 300, "resize event");
   var fw: int32 = 0;
@@ -156,7 +152,6 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   window_set_position(w, 100, 120);
   check(wait_kind(w, WINDOW_EV_MOVE, 2000, &ev) && ev.x == 100.0 && ev.y == 120.0, "move event");
 
-  // the pointer enters, moves, clicks and scrolls
   window_focus(w);
   drain(100);
   fake(6, 0, 150, 170);
@@ -209,13 +204,11 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
     }
   }
   check(saw_c && !saw_text, "ctrl+c: key with ctrl, no text");
-  // Enter is evdev 28, keycode 36
   fake(2, 36, 0, 0);
   fake(3, 36, 0, 0);
   check(wait_kind(w, WINDOW_EV_KEY_DOWN, 1000, &ev) && ev.key == WINDOW_KEY_ENTER, "enter key");
   drain(50);
 
-  // our clipboard, then a round trip through xclip
   window_clipboard_set(w, "grüße from window");
   var c: string = window_clipboard_get(w);
   check(c == "grüße from window", "clipboard read back");
@@ -232,7 +225,6 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   }
   xvfb_sh_p("rm -f /tmp/window_clip_test.txt");
 
-  // XdndEnter, XdndPosition and XdndLeave, sent as a drag source would
   var src: int64 = g_x11.helper;
   var ver: int64 = 5 << 24;
   window_x11_client_message(nat.x11_window, nat.x11_window, g_x11.a_xdnd_enter, src, ver, g_x11.a_uri_list, 0, 0, 0);
@@ -248,7 +240,6 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   got.length = (uint64)n;
   check(got == "/home/me/a b.txt\n/tmp/x\nhttps://example.com/", "uri-list to paths");
 
-  // blit red and read a pixel back
   var img: uint8* = (uint8*)malloc(400 * 300 * 4);
   for i: int64 in 0..400 * 300 {
     img[i * 4] = (uint8)255;
@@ -260,7 +251,6 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   window_x11_sync();
   check(pixel(nat.x11_window, 10, 10) == 0xFF0000, "blitted pixel is red");
   check(g_x11.shm_seg != 0, "blit went through MIT-SHM");
-  // the PutImage path, as on a server without MIT-SHM
   g_x11.shm_ok = false;
   for i: int64 in 0..400 * 300 {
     img[i * 4] = (uint8)0;
@@ -272,7 +262,6 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   g_x11.shm_ok = true;
   free(img);
 
-  // cursors and the icon
   window_set_cursor(w, WINDOW_CURSOR_HAND);
   var cur: uint8[1024];
   for i in 0..1024 {
@@ -290,13 +279,11 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   window_x11_sync();
   check(g_x11.err_code == 0, "no X errors from cursor calls (code {g_x11.err_code})");
 
-  // with no window manager, fullscreen covers the monitor
   window_set_fullscreen(w, WINDOW_FULLSCREEN, 0);
   check(wait_kind(w, WINDOW_EV_RESIZE, 2000, &ev) && ev.fb_w == 1024 && ev.fb_h == 768, "fullscreen size");
   window_set_fullscreen(w, WINDOW_WINDOWED, -1);
   check(wait_kind(w, WINDOW_EV_RESIZE, 2000, &ev) && ev.fb_w == 400 && ev.fb_h == 300, "back to windowed");
 
-  // a second window, then close
   var cfg2: WindowConfig;
   window_config_default(&cfg2);
   cfg2.title = "second";

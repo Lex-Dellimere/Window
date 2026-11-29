@@ -1,9 +1,4 @@
 // windows and input on Wayland, written from the protocol XML
-//   wayland.xml for wl_compositor, wl_surface, wl_shm, wl_seat, wl_pointer,
-//     wl_keyboard, wl_output and wl_data_device
-//   xdg-shell, xdg-decoration-unstable-v1, cursor-shape-v1, fractional-scale-v1,
-//   viewporter, relative-pointer-unstable-v1, pointer-constraints-unstable-v1,
-//   text-input-unstable-v3 and xdg-activation-v1, each used when offered
 // drawing goes through wl_shm buffers, GL needs libwayland's wl_display (docs/glint.md)
 import "std/mem";
 import "../core/keys.mettle";
@@ -151,7 +146,6 @@ fn ww(w: Window*) -> WindowWlWin* {
   return (WindowWlWin*)w->plat;
 }
 
-// ---------- requests ----------
 fn req(obj: int64, op: int64) {
   window_wl_begin(obj, op);
   window_wl_send();
@@ -220,7 +214,6 @@ fn win_of_surface(id: int64) -> Window* {
   return w;
 }
 
-// ---------- shm buffers ----------
 fn shm_buffer(width: int32, height: int32, format: int64, out_ptr: int64*) -> int64 {
   var stride: int64 = (int64)width * 4;
   var size: int64 = stride * (int64)height;
@@ -326,7 +319,6 @@ fn frame_buffer(x: WindowWlWin*, iw: int32, ih: int32, format: int64) -> ShmBuf*
   return nb;
 }
 
-// ---------- scale ----------
 fn win_scale(w: Window*) -> float32 {
   var x: WindowWlWin* = ww(w);
   if (x->scale120 > 0 && x->viewport != 0) {
@@ -440,7 +432,6 @@ fn present(w: Window*, rgba: uint8*, iw: int32, ih: int32, stride: int32) -> boo
   return true;
 }
 
-// ---------- registry ----------
 fn add_output(gname: int64, version: int64) {
   if (g_s.noutputs >= (int32)MAX_OUTPUTS) {
     return;
@@ -571,7 +562,6 @@ fn registry_remove(a: WindowWlArgs*) {
   }
 }
 
-// ---------- seat ----------
 fn seat_caps(caps: int64) {
   if ((caps & 1) != 0 && g_s.pointer == 0) {
     g_s.pointer = window_wl_new_id(WL_POINTER, (rawptr)0);
@@ -1012,7 +1002,6 @@ fn do_repeat() {
   }
 }
 
-// ---------- outputs ----------
 fn output_event(id: int64, op: int64, a: WindowWlArgs*) {
   var i: int32 = output_slot(id);
   if (i < 0) {
@@ -1082,7 +1071,6 @@ fn output_event(id: int64, op: int64, a: WindowWlArgs*) {
   }
 }
 
-// ---------- xdg-shell ----------
 fn xdg_surface_configure(w: Window*, serial: int64) {
   var x: WindowWlWin* = ww(w);
   req1(x->xdg_surface, 4, serial);                                   // ack_configure
@@ -1175,7 +1163,6 @@ fn toplevel_configure(w: Window*, a: WindowWlArgs*) {
   }
 }
 
-// ---------- clipboard and drag and drop ----------
 fn offer_slot(id: int64) -> WlOffer* {
   for i in 0..8 {
     if (g_s.offers[i].id == id) {
@@ -1479,7 +1466,6 @@ fn source_event(id: int64, op: int64, a: WindowWlArgs*) {
   }
 }
 
-// ---------- text input ----------
 fn ti_update(w: Window*, enable: bool) {
   if (g_s.text_input == 0) {
     return;
@@ -1577,7 +1563,6 @@ fn text_input_event(op: int64, a: WindowWlArgs*) {
   }
 }
 
-// ---------- dispatch ----------
 fn dispatch_one(obj: int64, op: int64, body: uint8*, size: int64) {
   var a: WindowWlArgs = window_wl_args(body, size);
   var kind: int32 = window_wl_kind(obj);
@@ -1727,7 +1712,6 @@ fn dispatch_one(obj: int64, op: int64, body: uint8*, size: int64) {
   }
 }
 
-/// handles every whole message in the read buffer
 export fn window_wl_dispatch() {
   var obj: int64 = 0;
   var op: int64 = 0;
@@ -1756,7 +1740,6 @@ fn roundtrip() -> bool {
   return g_s.sync_done;
 }
 
-// ---------- init and shutdown ----------
 export fn window_wl_init(path: string) -> bool {
   var z: WlState;
   g_s = z;
@@ -1811,7 +1794,6 @@ export fn window_wl_refresh_monitors() {
   publish_monitors();
 }
 
-// ---------- windows ----------
 export fn window_wl_create(w: Window*, cfg: WindowConfig*) -> bool {
   if (g_wl.dead) {
     window_set_error("the Wayland connection is gone");

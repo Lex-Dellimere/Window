@@ -1,7 +1,4 @@
 // windows and input on X11
-// window manager hints follow ICCCM 2.0 and the Extended Window Manager Hints 1.5
-// with no window manager, as on a bare Xvfb, the same calls move and resize the
-// window directly
 import "std/mem";
 import "../core/keys.mettle";
 import "../core/types.mettle";
@@ -45,7 +42,6 @@ fn xw(w: Window*) -> WindowX11Win* {
   return (WindowX11Win*)w->plat;
 }
 
-/// the Window for an X window id, 0 when it is not ours
 export fn window_x11_find(xid: int64) -> Window* {
   var w: Window* = g_window.windows;
   while (w != 0) {
@@ -69,7 +65,6 @@ fn to_logical(px: int64) -> int32 {
   return v;
 }
 
-// ---------- init ----------
 export fn window_x11_init(display: string, xauth: string, home: string) -> bool {
   if (!window_x11_connect(display, xauth, home)) {
     return false;
@@ -150,7 +145,6 @@ export fn window_x11_init(display: string, xauth: string, home: string) -> bool 
     g_x11.scale = dpi / 96.0;
   }
   g_x11.have_wm = detect_wm();
-  // the hidden window that owns the clipboard
   g_x11.helper = window_x11_new_id();
   var r: uint8[36];
   window_x11_req(&r[0], 1, 0, 36);                   // CreateWindow
@@ -226,7 +220,6 @@ export fn window_x11_scale() -> float32 {
   return g_x11.scale;
 }
 
-// ---------- hints ----------
 fn set_size_hints(w: Window*) {
   var x: WindowX11Win* = xw(w);
   var h: uint8[72];
@@ -402,7 +395,6 @@ fn root_position(xid: int64, ox: int64*, oy: int64*) -> bool {
   return true;
 }
 
-// ---------- create and destroy ----------
 export fn window_x11_create(w: Window*, cfg: WindowConfig*) -> bool {
   if (g_x11.dead) {
     window_set_error("the X server connection is gone");
@@ -525,7 +517,6 @@ export fn window_x11_create(w: Window*, cfg: WindowConfig*) -> bool {
   var seq: int64 = window_x11_send(&r[0], len);
   x->px_w = pw;
   x->px_h = ph;
-  // the properties every window manager reads before mapping
   var protos: int64[2];
   protos[0] = g_x11.a_delete;
   protos[1] = g_x11.a_ping;
@@ -638,7 +629,6 @@ export fn window_x11_destroy(w: Window*) {
   w->plat = (rawptr)0;
 }
 
-// ---------- events ----------
 fn mods_of(state: int64) -> int32 {
   var m: int32 = 0;
   if ((state & 1) != 0) {
@@ -1154,7 +1144,6 @@ export fn window_x11_pump(timeout_ms: int32, wake_fd: int64) {
   }
 }
 
-// ---------- window operations ----------
 export fn window_x11_set_title(w: Window*, s: string) {
   set_title_props(xw(w)->xid, s);
 }
@@ -1457,7 +1446,6 @@ export fn window_x11_warp(w: Window*, lx: float64, ly: float64) {
   window_x11_send(&r[0], 24);
 }
 
-// ---------- cursors ----------
 // glyphs of the core cursor font
 fn cursor_glyph(shape: int32) -> int64 {
   switch (shape) {

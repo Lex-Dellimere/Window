@@ -1,6 +1,4 @@
-// random and mutated input for every parser that reads data from outside the
-// program, the X11 setup and events, Wayland messages, uri-lists, UTF-8 and
-// gamepad mappings, and a pass means no crash and no hang
+// random and mutated input for every parser of outside data, a pass means no crash and no hang
 import "std/io";
 import "std/mem";
 import "../../src/window.mettle";
@@ -23,7 +21,6 @@ fn fill(b: uint8*, n: int64) {
 }
 
 fn fuzz_x11(rounds: int32) {
-  // setup replies, random and then with a plausible header
   var s: uint8* = (uint8*)malloc(4096);
   for r in 0..rounds {
     var n: int64 = rnd() % 4096;
@@ -36,7 +33,6 @@ fn fuzz_x11(rounds: int32) {
     window_x11_parse_setup(s, n);
   }
   free(s);
-  // events, with the connection marked dead so no request leaves
   var empty: WindowX11;
   g_x11 = empty;
   g_x11.dead = true;
@@ -74,7 +70,6 @@ fn fuzz_x11(rounds: int32) {
     var code: int64 = rnd() % 40;
     e[0] = (uint8)code;
     if ((rnd() & 1) == 0) {
-      // point the event at our window in whichever field its code uses
       window_wr32(&e[0], 4, x->xid);
       window_wr32(&e[0], 8, x->xid);
       window_wr32(&e[0], 12, x->xid);
@@ -110,7 +105,6 @@ fn fuzz_wayland(rounds: int32) {
   var x: WindowWlWin* = new WindowWlWin;
   w->plat = (rawptr)x;
   window_link(w);
-  // one object of every kind, the surface ones belonging to the window
   var ids: int64[40];
   for k in 1..38 {
     var data: rawptr = (rawptr)0;
@@ -123,7 +117,6 @@ fn fuzz_wayland(rounds: int32) {
   x->xdg_surface = ids[WL_XDG_SURFACE];
   x->toplevel = ids[WL_XDG_TOPLEVEL];
   for r in 0..rounds * 4 {
-    // a message with a random opcode and body for a random known object
     var kind: int64 = 1 + rnd() % 37;
     var size: int64 = 8 + (rnd() % 64) * 4;
     var buf: uint8* = g_wl.rbuf;
@@ -134,7 +127,6 @@ fn fuzz_wayland(rounds: int32) {
     }
     window_wr32(buf, 0, obj);
     window_wr32(buf, 4, (size << 16) | (rnd() % 12));
-    // a plausible string length now and then
     if ((rnd() & 3) == 0 && size > 16) {
       window_wr32(buf, 8, rnd() % 40);
     }
@@ -147,7 +139,6 @@ fn fuzz_wayland(rounds: int32) {
     var ev: WindowEvent;
     while (window_queue_pop(&ev)) { }
   }
-  // framing with random bytes as the stream
   for r in 0..rounds {
     var n: int64 = rnd() % 4096;
     fill(g_wl.rbuf, n);
@@ -173,7 +164,6 @@ fn fuzz_text(rounds: int32) {
   for r in 0..rounds {
     var n: int64 = rnd() % 2048;
     fill(s, n);
-    // more '%' and newlines, for uri-list shapes
     for i: int64 in 0..n {
       if ((rnd() & 7) == 0) {
         s[i] = (uint8)37;

@@ -1,5 +1,4 @@
-// runs hello for a few frames on a private Xvfb and the gamepad monitor for a
-// moment, skipping an example that is not built
+// runs hello and the gamepad monitor, skipping an example that is not built
 import "std/io";
 import "../xvfb.mettle";
 

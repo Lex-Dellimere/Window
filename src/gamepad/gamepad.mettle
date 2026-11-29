@@ -1,8 +1,4 @@
-// one model for every pad in the layout of the W3C standard gamepad and SDL3's
-// SDL_Gamepad, four face buttons named by place, two sticks, two analog triggers,
-// shoulders, a d-pad, back, guide and start
-// a pad maps by its SDL_GameControllerDB line when there is one (window_gamepad_add_mappings),
-// else by the Linux gamepad specification most pad drivers follow
+// one pad model in the W3C standard gamepad layout, mapped by SDL_GameControllerDB or the Linux gamepad spec
 import "std/mem";
 import "../core/types.mettle";
 import "evdev.mettle" if linux;
@@ -61,7 +57,6 @@ export struct WindowGamepad {
   buttons: bool[16];
   axes: float32[6];
   map: WindowPadMap;
-  // raw state the platform fills
   raw_buttons: bool[64];
   raw_axes: float32[16];     // from -1 to 1
   raw_hats: int32[4];
@@ -85,7 +80,6 @@ var g_mappings: PadMapping*;
 var g_mapping_count: int32 = 0;
 var g_mapping_cap: int32 = 0;
 
-// ---------- SDL_GameControllerDB ----------
 fn hexv(c: uint8) -> int32 {
   if (c >= (uint8)48 && c <= (uint8)57) {
     return (int32)c - 48;
@@ -419,7 +413,6 @@ export fn window_gamepad_choose_map(pad: WindowGamepad*) {
   window_gamepad_default_map(pad);
 }
 
-// ---------- state ----------
 fn bind_value(pad: WindowGamepad*, b: WindowPadBind*) -> float32 {
   var v: float32 = 0.0;
   switch (b->kind) {
@@ -542,7 +535,6 @@ export fn window_gamepad_announce(index: int32, added: bool) {
   window_push_event(&ev);
 }
 
-// ---------- public API ----------
 export fn window_gamepad_init() {
   window_pad_plat_init();
 }

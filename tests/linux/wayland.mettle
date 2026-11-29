@@ -1,10 +1,4 @@
-// the Wayland backend against a small scripted compositor
-// the test runs itself again as the compositor (--compositor PATH), so the
-// client talks over a real Unix socket and passes real fds
-// the compositor offers wl_compositor, wl_shm, xdg_wm_base, wl_seat, wl_output at
-// scale 2, wl_data_device_manager, xdg-decoration and text-input-v3, sends a real
-// US keymap, then input once the window maps
-// the client steers it with the window title, "clip", "ime" or "close"
+// the Wayland backend against a scripted compositor, the test runs itself again as that child
 import "std/io";
 import "std/mem";
 import "std/process";
@@ -36,7 +30,6 @@ fn cpath(s: string, out: uint8*) {
   out[s.length] = (uint8)0;
 }
 
-// ---------- the compositor ----------
 const MAXO: int64 = 512;
 var c_kind: int32[512];         // our own interface numbers, by client object id
 var c_serial: int64 = 100;
@@ -183,7 +176,6 @@ fn mods(dep: int64) {
   window_wl_send();
 }
 
-// focus, the pointer and the output at scale 2, then a burst of input
 fn on_mapped() {
   ev1(c_surface, 0, c_output);
   window_wl_begin(c_keyboard, 1);
@@ -227,15 +219,12 @@ fn on_mapped() {
   window_wl_u32(120);
   window_wl_send();
   ev0(c_pointer, 5);
-  // a
   key(30, 1);
   key(30, 0);
-  // shift+a
   mods(1);
   key(30, 1);
   key(30, 0);
   mods(0);
-  // w held, for the client side repeat
   key(17, 1);
 }
 
@@ -453,7 +442,6 @@ fn handle(obj: int64, op: int64, body: uint8*, size: int64) {
           return;
         }
         if (c_buffer > 0 && c_buffer < MAXO && c_buf_pool[c_buffer] >= 0) {
-          // log the first pixel of the committed buffer, then release it
           var fd2: int64 = c_buf_pool[c_buffer];
           var px: uint8[4];
           syscall(17, fd2, &px[0], 4, 0);                   // pread
@@ -531,7 +519,6 @@ fn compositor(path: string) -> int32 {
   if (cfd < 0) {
     return 3;
   }
-  // the client wire code does the framing on this side too
   var empty: WindowWl;
   g_wl = empty;
   g_wl.fd = cfd;
@@ -549,7 +536,6 @@ fn compositor(path: string) -> int32 {
       handle(obj, op, body, size);
     }
   }
-  // what we saw, for the client to check
   var lp: string = path + ".log";
   var c: uint8[128];
   cpath(lp, &c[0]);
@@ -561,7 +547,6 @@ fn compositor(path: string) -> int32 {
   return 0;
 }
 
-// ---------- the client ----------
 // every event the client sees is kept, so checks can look in any order
 var g_seen: WindowEvent[512];
 var g_nseen: int32 = 0;
@@ -578,7 +563,6 @@ fn pump(ms: int32) {
   }
 }
 
-// the first event of kind not yet taken, waiting up to ms for it
 fn wait_kind(kind: int32, ms: int32, out: WindowEvent*) -> bool {
   var deadline: int64 = window_now_us() + (int64)ms * 1000;
   while (true) {
@@ -746,7 +730,6 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   }
   window_set_title(w, "release");
 
-  // a red blit, logged by the compositor
   var img: uint8* = (uint8*)malloc(640 * 400 * 4);
   for i: int64 in 0..640 * 400 {
     img[i * 4] = (uint8)255;
@@ -755,7 +738,6 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
     img[i * 4 + 3] = (uint8)255;
   }
   check(window_blit(w, img, 640, 400, 2560), "blit");
-  // more frames reuse the released buffers
   for i: int64 in 0..640 * 400 {
     img[i * 4] = (uint8)0;
     img[i * 4 + 1] = (uint8)255;
@@ -766,7 +748,6 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   }
   free(img);
 
-  // the clipboard from the compositor's offer
   window_set_title(w, "clip");
   check(wait_kind(WINDOW_EV_CLIPBOARD, 2000, &ev), "selection offer");
   var c: string = window_clipboard_get(w);
@@ -775,7 +756,6 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   var c2: string = window_clipboard_get(w);
   check(c2 == "mine", "own clipboard");
 
-  // the IME through text-input-v3
   window_set_title(w, "ime");
   check(wait_kind(WINDOW_EV_PREEDIT, 2000, &ev) && ev.text_len == 6 && ev.cursor == 3, "preedit text");
   check(wait_kind(WINDOW_EV_TEXT, 2000, &ev) && ev.text_len == 6, "committed IME text");

@@ -1,13 +1,10 @@
 // the clipboard (ICCCM 2.0 selections) and drag and drop (XDND 5)
-// a hidden helper window owns CLIPBOARD, so copied text outlives the window
-// that copied it until the program exits
 import "std/mem";
 import "../core/types.mettle";
 import "wire.mettle";
 
 const SEL_TIMEOUT_MS: int64 = 1000;
 
-// ---------- serving our clipboard ----------
 fn notify(requestor: int64, sel: int64, target: int64, prop: int64, time: int64) {
   var e: uint8[32];
   window_zero(&e[0], 32);
@@ -137,7 +134,6 @@ export fn window_x11_select_shutdown() {
   g_x11_sel_hook = (fn(uint8*) -> bool)0;
 }
 
-// ---------- clipboard ----------
 fn get_owner(sel: int64) -> int64 {
   var r: uint8[8];
   window_x11_req(&r[0], 23, 0, 8);
@@ -346,7 +342,6 @@ export fn window_x11_clipboard_get() -> string {
   return s2;
 }
 
-// ---------- drag and drop ----------
 fn dnd_win(w: Window*) -> int64 {
   var native: WindowNative;
   window_x11_native(w, &native);

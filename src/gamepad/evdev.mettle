@@ -1,5 +1,4 @@
 // Linux gamepads through evdev, from the kernel's input, event-codes, gamepad and ff docs
-// inotify on /dev/input watches for hotplug
 // no libudev, so a pad the session may not read is skipped
 import "std/mem";
 import "../core/types.mettle";
@@ -314,7 +313,6 @@ export fn window_evdev_attach(fd: int64, node: int32, caps: WindowEvdevCaps*) ->
   window_wr16(&pad->guid[0], 4, (int64)caps->vendor);
   window_wr16(&pad->guid[0], 8, (int64)caps->product);
   window_wr16(&pad->guid[0], 12, (int64)caps->version);
-  // start from the device's axis values
   for c: int64 in 0..64 {
     if (bit(&caps->abs[0], c)) {
       set_abs(pad, d, c, (int64)caps->absinfo[c * 6]);
@@ -322,7 +320,6 @@ export fn window_evdev_attach(fd: int64, node: int32, caps: WindowEvdevCaps*) ->
   }
   pad->connected = true;
   window_gamepad_choose_map(pad);
-  // settle the first state with no events, then announce the pad
   for b in 0..WINDOW_PAD_BUTTON_COUNT {
     pad->buttons[b] = false;
   }

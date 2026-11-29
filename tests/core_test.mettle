@@ -50,7 +50,6 @@ fn main() -> int32 {
   }
   check(saw_shown && saw_redraw, "shown + first redraw");
 
-  // down, the repeat flag, up, no up without a down, mods
   send_key(w, WINDOW_EV_KEY_DOWN, WINDOW_KEY_LEFT_SHIFT);
   send_key(w, WINDOW_EV_KEY_DOWN, WINDOW_KEY_A);
   send_key(w, WINDOW_EV_KEY_DOWN, WINDOW_KEY_A);
@@ -74,7 +73,6 @@ fn main() -> int32 {
   check(n == 1, "stray key-up dropped");
   check(!window_key_down(w, WINDOW_KEY_A), "A released");
 
-  // losing focus lets go of held keys
   var fo: WindowEvent;
   fo.kind = WINDOW_EV_FOCUS_IN;
   fo.win = w;
@@ -89,7 +87,6 @@ fn main() -> int32 {
   }
   check(ups == 1 && window_mods(w) == 0, "focus-out releases shift");
 
-  // a double click, and mouse moves merged into one
   var m: WindowEvent;
   m.win = w;
   m.button = WINDOW_BUTTON_LEFT;
@@ -127,7 +124,6 @@ fn main() -> int32 {
   }
   check(n == 1 && dx == 14.0, "moves coalesced with summed delta");
 
-  // a dead key with a letter, and UTF-8
   window_push_codepoint(w, (uint32)0, 0xFE51, 0);      // dead_acute
   window_push_codepoint(w, (uint32)101, 101, 0);        // e, giving é
   check(window_poll(&ev) && ev.kind == WINDOW_EV_TEXT && ev.text_len == 2 && ev.text[0] == (uint8)0xC3 && ev.text[1] == (uint8)0xA9, "dead acute + e = é");
@@ -138,7 +134,6 @@ fn main() -> int32 {
   check(window_evdev_to_key(30) == WINDOW_KEY_A, "evdev A");
   check(window_key_name(WINDOW_KEY_Q) == "Q", "key name");
 
-  // one redraw for two asks, wake, the clipboard
   window_request_redraw(w);
   window_request_redraw(w);
   n = 0;
