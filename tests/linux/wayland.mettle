@@ -662,7 +662,9 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   syscall(83, &cd[0], 448);
   var sock: string = dir + "/wayland-0";
   var exe: uint8[256];
-  var proc_self: uint8[16] = [47, 112, 114, 111, 99, 47, 115, 101, 108, 102, 47, 101, 120, 101, 0, 0];
+  var proc_self: uint8[16] = [
+    47, 112, 114, 111, 99, 47, 115, 101, 108, 102, 47, 101, 120, 101, 0, 0
+  ];
   var en: int64 = syscall(89, &proc_self[0], &exe[0], 255);
   if (en <= 0) {
     println("wayland: cannot find own executable, skipped");
@@ -693,7 +695,10 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   check(window_backend() == WINDOW_BACKEND_WAYLAND, "backend is Wayland");
   var m: WindowMonitor;
   check(window_monitor_count() == 1 && window_monitor(0, &m), "one output");
-  check(m.w == 1920 && m.h == 1080 && m.scale == 2.0 && m.refresh_mhz == 60000, "output 1920x1080 logical at scale 2 ({m.w}x{m.h} {m.scale})");
+  check(
+    m.w == 1920 && m.h == 1080 && m.scale == 2.0 && m.refresh_mhz == 60000,
+    "output 1920x1080 logical at scale 2 ({m.w}x{m.h} {m.scale})"
+  );
   var cfg: WindowConfig;
   window_config_default(&cfg);
   cfg.title = "wayland test";
@@ -712,8 +717,14 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   var fh: int32 = 0;
   window_framebuffer_size(w, &fw, &fh);
   check(fw == 640 && fh == 400, "framebuffer is 640x400 at scale 2 ({fw}x{fh})");
-  check(wait_kind(WINDOW_EV_MOUSE_MOVE, 2000, &ev) && ev.x == 30.5 && ev.y == 40.25, "pointer motion in surface coordinates");
-  check(wait_kind(WINDOW_EV_MOUSE_DOWN, 2000, &ev) && ev.button == WINDOW_BUTTON_LEFT, "left button");
+  check(
+    wait_kind(WINDOW_EV_MOUSE_MOVE, 2000, &ev) && ev.x == 30.5 && ev.y == 40.25,
+    "pointer motion in surface coordinates"
+  );
+  check(
+    wait_kind(WINDOW_EV_MOUSE_DOWN, 2000, &ev) && ev.button == WINDOW_BUTTON_LEFT,
+    "left button"
+  );
   check(wait_kind(WINDOW_EV_SCROLL, 2000, &ev) && ev.dy == -1.0, "one wheel step (value120)");
   check(wait_kind(WINDOW_EV_TEXT, 2000, &ev) && ev.text[0] == (uint8)97, "text a from the keymap");
   check(wait_kind(WINDOW_EV_TEXT, 2000, &ev) && ev.text[0] == (uint8)65, "shift+a types A");
@@ -757,7 +768,10 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   check(c2 == "mine", "own clipboard");
 
   window_set_title(w, "ime");
-  check(wait_kind(WINDOW_EV_PREEDIT, 2000, &ev) && ev.text_len == 6 && ev.cursor == 3, "preedit text");
+  check(
+    wait_kind(WINDOW_EV_PREEDIT, 2000, &ev) && ev.text_len == 6 && ev.cursor == 3,
+    "preedit text"
+  );
   check(wait_kind(WINDOW_EV_TEXT, 2000, &ev) && ev.text_len == 6, "committed IME text");
 
   window_maximize(w);

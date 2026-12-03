@@ -252,9 +252,10 @@ fn set_size_hints(w: Window*) {
     window_wr32(&h[0], 32, max_h);
   }
   flags = flags | 512;                                 // PWinGravity
-  window_wr32(&h[0], 68, 10);                          // StaticGravity, positions are of the client area
+  window_wr32(&h[0], 68, 10);  // StaticGravity, positions are of the client area
   window_wr32(&h[0], 0, flags);
-  window_x11_change_property(x->xid, 40, 41, 32, &h[0], 72, 0);   // WM_NORMAL_HINTS of type WM_SIZE_HINTS
+  // WM_NORMAL_HINTS of type WM_SIZE_HINTS
+  window_x11_change_property(x->xid, 40, 41, 32, &h[0], 72, 0);
 }
 
 fn set_wm_hints(xid: int64, urgent: bool) {
@@ -986,7 +987,8 @@ export fn window_x11_translate(e: uint8*) {
       if (!g_x11.xkb_ok) {
         window_x11_read_pending();
         var nx: uint8* = window_x11_rq_peek();
-        if (nx != 0 && ((int64)nx[0] & 127) == 2 && nx[1] == e[1] && window_rd32(nx, 4) == window_rd32(e, 4)) {
+        if (nx != 0 && ((int64)nx[0] & 127) == 2 && nx[1] == e[1] &&
+            window_rd32(nx, 4) == window_rd32(e, 4)) {
           return;
         }
       }
@@ -1258,11 +1260,21 @@ export fn window_x11_restore(w: Window*) {
 export fn window_x11_focus(w: Window*) {
   var x: WindowX11Win* = xw(w);
   if (g_x11.have_wm) {
-    window_x11_client_message(g_x11.root, x->xid, g_x11.a_active, 1, g_x11.last_time, 0, 0, 0, 0x180000);
+    window_x11_client_message(
+      g_x11.root,
+      x->xid,
+      g_x11.a_active,
+      1,
+      g_x11.last_time,
+      0,
+      0,
+      0,
+      0x180000
+    );
     return;
   }
   var v: int64[1];
-  v[0] = 0;                                            // Above
+  v[0] = 0;                                            // above
   configure(x->xid, 64, &v[0], 1);
   var r: uint8[12];
   window_x11_req(&r[0], 42, 1, 12);                    // SetInputFocus, reverting to PointerRoot
@@ -1350,7 +1362,17 @@ export fn window_x11_set_fullscreen(w: Window*, mode: int32, monitor: int32) {
   if (g_x11.have_wm) {
     if (on && g_window.monitor_count > 0 && g_x11.randr_ok) {
       // _NET_WM_FULLSCREEN_MONITORS takes Xinerama indexes, which match the RandR order
-      window_x11_client_message(g_x11.root, x->xid, g_x11.a_fs_monitors, (int64)mi, (int64)mi, (int64)mi, (int64)mi, 1, 0x180000);
+      window_x11_client_message(
+        g_x11.root,
+        x->xid,
+        g_x11.a_fs_monitors,
+        (int64)mi,
+        (int64)mi,
+        (int64)mi,
+        (int64)mi,
+        1,
+        0x180000
+      );
     }
     if (x->mapped) {
       var action: int64 = 0;
@@ -1554,7 +1576,14 @@ export fn window_x11_set_cursor(w: Window*, shape: int32) {
   define_cursor(x->xid, c);
 }
 
-export fn window_x11_set_cursor_image(w: Window*, rgba: uint8*, cw: int32, ch: int32, hx: int32, hy: int32) -> bool {
+export fn window_x11_set_cursor_image(
+  w: Window*,
+  rgba: uint8*,
+  cw: int32,
+  ch: int32,
+  hx: int32,
+  hy: int32
+) -> bool {
   var x: WindowX11Win* = xw(w);
   var c: int64 = window_x11_render_cursor(rgba, cw, ch, hx, hy);
   if (c == 0) {

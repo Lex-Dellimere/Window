@@ -33,7 +33,9 @@ export fn xvfb_start() -> string {
     var lock: string = "/tmp/.X{n}-lock";
     if (!exists(sock) && !exists(lock)) {
       var disp: string = ":{n}";
-      var args: string[8] = ["/bin/Xvfb", disp, "-noreset", "-nolisten", "tcp", "-screen", "0", "1024x768x24"];
+      var args: string[8] = [
+        "/bin/Xvfb", disp, "-noreset", "-nolisten", "tcp", "-screen", "0", "1024x768x24"
+      ];
       var o: ProcOptions;
       proc_options_init(&o, args);
       o.stdout = PROC_NULL;

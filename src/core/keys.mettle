@@ -1,6 +1,5 @@
-// key codes, modifier bits and the tables from platform codes to them
-// key codes are USB HID usages from the Keyboard/Keypad page (0x07), the numbering
-// SDL3 uses for scancodes
+// key codes, modifier bits and the tables from platform codes to them. key codes are USB HID usages
+// from the Keyboard/Keypad page (0x07), the numbering SDL3 uses for scancodes.
 
 export const WINDOW_KEY_UNKNOWN = 0;
 export const WINDOW_KEY_A = 4;

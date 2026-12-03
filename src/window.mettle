@@ -321,7 +321,13 @@ export fn window_set_position(w: Window*, x: int32, y: int32) {
 }
 
 /// limits the size the user can drag the window to, 0 for no limit
-export fn window_set_size_limits(w: Window*, min_w: int32, min_h: int32, max_w: int32, max_h: int32) {
+export fn window_set_size_limits(
+  w: Window*,
+  min_w: int32,
+  min_h: int32,
+  max_w: int32,
+  max_h: int32
+) {
   window_plat_set_size_limits(w, min_w, min_h, max_w, max_h);
 }
 
@@ -372,7 +378,13 @@ export fn window_set_icon(w: Window*, rgba: uint8*, width: int32, height: int32)
 }
 
 /// shows RGBA pixels, top row first, stride bytes a row
-export fn window_blit(w: Window*, rgba: uint8*, width: int32, height: int32, stride: int32) -> bool {
+export fn window_blit(
+  w: Window*,
+  rgba: uint8*,
+  width: int32,
+  height: int32,
+  stride: int32
+) -> bool {
   if (rgba == 0 || width <= 0 || height <= 0 || stride < width * 4) {
     return false;
   }
@@ -447,7 +459,14 @@ export fn window_set_cursor(w: Window*, shape: int32) {
 }
 
 /// RGBA pixels as the cursor, top row first, hot spot at hx, hy
-export fn window_set_cursor_image(w: Window*, rgba: uint8*, width: int32, height: int32, hx: int32, hy: int32) -> bool {
+export fn window_set_cursor_image(
+  w: Window*,
+  rgba: uint8*,
+  width: int32,
+  height: int32,
+  hx: int32,
+  hy: int32
+) -> bool {
   if (rgba == 0 || width <= 0 || height <= 0 || width > 256 || height > 256) {
     return false;
   }

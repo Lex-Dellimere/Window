@@ -4,7 +4,8 @@ import "../core/types.mettle";
 
 const X_RBUF = 65536;
 const X_RQCAP = 2048;                   // parked events
-export const WINDOW_X11_EV_SIZE = 128;  // bytes kept of each parked event, longer GenericEvents are cut
+// bytes kept of each parked event, longer GenericEvents are cut
+export const WINDOW_X11_EV_SIZE = 128;
 
 export struct WindowX11 {
   fd: int64;
@@ -266,9 +267,8 @@ fn skip_bytes(n: int64) -> bool {
   return true;
 }
 
-// reads one packet with its first 32 bytes in hdr
-// a reply comes back whole in a malloc'd block, an event or error gives 0
-// a GenericEvent keeps up to WINDOW_X11_EV_SIZE bytes in hdr and skips the rest
+// reads one packet with its first 32 bytes in hdr. a reply comes back whole in a malloc'd block, an
+// event or error gives 0. a GenericEvent keeps up to WINDOW_X11_EV_SIZE bytes in hdr.
 const X_MAX_REPLY: int64 = 268435456;   // a bigger reply means a broken server
 fn read_packet(hdr: uint8*) -> uint8* {
   if (!read_exact(hdr, 32)) {
@@ -680,7 +680,8 @@ export fn window_x11_parse_setup(s: uint8*, n: int64) -> bool {
       }
       var vid: int64 = window_rd32(s, v);
       var truecolor: bool = s[v + 4] == (uint8)4;
-      var rgb: bool = window_rd32(s, v + 8) == 0xFF0000 && window_rd32(s, v + 12) == 0xFF00 && window_rd32(s, v + 16) == 0xFF;
+      var rgb: bool = window_rd32(s, v + 8) == 0xFF0000 && window_rd32(s, v + 12) == 0xFF00 &&
+          window_rd32(s, v + 16) == 0xFF;
       if (vid == g_x11.root_visual && dd == g_x11.root_depth) {
         root_ok = truecolor && rgb;
       }
@@ -691,7 +692,8 @@ export fn window_x11_parse_setup(s: uint8*, n: int64) -> bool {
     }
     d = v;
   }
-  g_x11.blit_ok = image_lsb && bpp32 && root_ok && (g_x11.root_depth == 24 || g_x11.root_depth == 32);
+  g_x11.blit_ok = image_lsb && bpp32 && root_ok &&
+      (g_x11.root_depth == 24 || g_x11.root_depth == 32);
   return true;
 }
 
@@ -726,7 +728,8 @@ export fn window_x11_connect(display: string, xauth: string, home: string) -> bo
     return false;
   }
   var host_ok: bool = colon == 0;
-  if (colon == 4 && display.chars[0] == (uint8)117 && display.chars[1] == (uint8)110 && display.chars[2] == (uint8)105 && display.chars[3] == (uint8)120) {
+  if (colon == 4 && display.chars[0] == (uint8)117 && display.chars[1] == (uint8)110 &&
+      display.chars[2] == (uint8)105 && display.chars[3] == (uint8)120) {
     host_ok = true;
   }
   if (!host_ok) {
@@ -922,7 +925,15 @@ export fn window_x11_intern(name: string, only_if_exists: bool) -> int64 {
 }
 
 /// ChangeProperty with mode 0 to replace or 2 to append, nbytes of data
-export fn window_x11_change_property(win: int64, prop: int64, ptype: int64, format: int64, data: uint8*, nbytes: int64, mode: int64) {
+export fn window_x11_change_property(
+  win: int64,
+  prop: int64,
+  ptype: int64,
+  format: int64,
+  data: uint8*,
+  nbytes: int64,
+  mode: int64
+) {
   var len: int64 = 24 + window_pad4(nbytes);
   if (len / 4 > g_x11.max_req) {
     return;
@@ -963,7 +974,14 @@ export fn window_x11_delete_property(win: int64, prop: int64) {
 
 /// reads a whole property of any type into out, malloc'd and nul terminated
 /// ptype and format get its type and format, false when it is not there
-export fn window_x11_get_property(win: int64, prop: int64, delete: bool, out: WindowBytes*, ptype: int64*, format: int64*) -> bool {
+export fn window_x11_get_property(
+  win: int64,
+  prop: int64,
+  delete: bool,
+  out: WindowBytes*,
+  ptype: int64*,
+  format: int64*
+) -> bool {
   var cap: int64 = 64;
   out->data = (uint8*)malloc(cap);
   out->data[0] = (uint8)0;
@@ -1060,7 +1078,17 @@ export fn window_x11_query_extension(name: string, first_event: int64*) -> int64
   return major;
 }
 
-export fn window_x11_client_message(dest: int64, win: int64, mtype: int64, d0: int64, d1: int64, d2: int64, d3: int64, d4: int64, mask: int64) {
+export fn window_x11_client_message(
+  dest: int64,
+  win: int64,
+  mtype: int64,
+  d0: int64,
+  d1: int64,
+  d2: int64,
+  d3: int64,
+  d4: int64,
+  mask: int64
+) {
   var r: uint8[44];
   window_x11_req(&r[0], 25, 0, 44);
   window_wr32(&r[0], 4, dest);
@@ -1179,9 +1207,8 @@ fn upper_ks(ks: int64) -> int64 {
   return ks;
 }
 
-/// a key code and state to a keysym by the core protocol rules
-/// the group comes from the XKB bits or Mode_switch, Shift and Lock pick the level,
-/// NumLock flips keypad keys
+/// a key code and state to a keysym by the core protocol rules. the group comes from the XKB bits
+/// or Mode_switch, Shift and Lock pick the level, NumLock flips keypad keys.
 export fn window_x11_keysym(kc: int64, state: int64) -> int64 {
   var group: int64 = (state >> 13) & 3;
   if (g_x11.modeswitch_mask != 0 && (state & g_x11.modeswitch_mask) != 0) {

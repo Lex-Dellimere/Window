@@ -22,7 +22,7 @@ export const WINDOW_EV_PREEDIT = 23;         // IME text being composed, cursor 
 export const WINDOW_EV_MOUSE_MOVE = 30;      // x, y in logical pixels, dx, dy since the last move
 export const WINDOW_EV_MOUSE_DOWN = 31;      // button, clicks 1 to 3
 export const WINDOW_EV_MOUSE_UP = 32;
-export const WINDOW_EV_SCROLL = 33;          // wheel steps in dx, dy, dy above 0 is away from the user
+export const WINDOW_EV_SCROLL = 33;  // wheel steps in dx, dy, dy above 0 is away from the user
 export const WINDOW_EV_MOUSE_ENTER = 34;
 export const WINDOW_EV_MOUSE_LEAVE = 35;
 export const WINDOW_EV_RAW_MOTION = 36;      // unaccelerated dx, dy while the cursor is locked
@@ -36,7 +36,8 @@ export const WINDOW_EV_GAMEPAD_ADDED = 50;   // pad
 export const WINDOW_EV_GAMEPAD_REMOVED = 51;
 export const WINDOW_EV_GAMEPAD_DOWN = 52;    // pad, button (WINDOW_PAD_*)
 export const WINDOW_EV_GAMEPAD_UP = 53;
-export const WINDOW_EV_GAMEPAD_AXIS = 54;    // pad, axis (WINDOW_AXIS_*), value -1 to 1, triggers 0 to 1
+// pad, axis (WINDOW_AXIS_*), value -1 to 1, triggers 0 to 1
+export const WINDOW_EV_GAMEPAD_AXIS = 54;
 export const WINDOW_EV_MONITORS = 60;        // a monitor came, went or changed
 export const WINDOW_EV_WAKE = 61;            // window_wake was called
 export const WINDOW_EV_QUIT = 62;            // the display connection was lost
@@ -63,7 +64,7 @@ export const WINDOW_CURSOR_COUNT = 11;
 // cursor modes
 export const WINDOW_CURSOR_NORMAL = 0;
 export const WINDOW_CURSOR_HIDDEN = 1;       // hidden over the window
-export const WINDOW_CURSOR_LOCKED = 2;       // hidden, held in the window, raw motion for mouse look
+export const WINDOW_CURSOR_LOCKED = 2;  // hidden, held in the window, raw motion for mouse look
 export const WINDOW_CURSOR_CONFINED = 3;     // shown and kept in the window
 
 export const WINDOW_BACKEND_AUTO = 0;
@@ -484,7 +485,8 @@ export fn window_push_event(ev: WindowEvent*) {
         if (ev->key > 0 && ev->key < 256) {
           w->key_layout[ev->key] = true;
         }
-        w->mods = mods_from_keys(w) | (ev->mods & (WINDOW_MOD_CAPS_LOCK | WINDOW_MOD_NUM_LOCK | WINDOW_MOD_ALTGR));
+        w->mods = mods_from_keys(w) |
+            (ev->mods & (WINDOW_MOD_CAPS_LOCK | WINDOW_MOD_NUM_LOCK | WINDOW_MOD_ALTGR));
         ev->mods = w->mods;
       }
       case WINDOW_EV_KEY_UP: {
@@ -498,7 +500,8 @@ export fn window_push_event(ev: WindowEvent*) {
         if (ev->key > 0 && ev->key < 256) {
           w->key_layout[ev->key] = false;
         }
-        w->mods = mods_from_keys(w) | (ev->mods & (WINDOW_MOD_CAPS_LOCK | WINDOW_MOD_NUM_LOCK | WINDOW_MOD_ALTGR));
+        w->mods = mods_from_keys(w) |
+            (ev->mods & (WINDOW_MOD_CAPS_LOCK | WINDOW_MOD_NUM_LOCK | WINDOW_MOD_ALTGR));
         ev->mods = w->mods;
       }
       case WINDOW_EV_MOUSE_MOVE: {
@@ -521,8 +524,10 @@ export fn window_push_event(ev: WindowEvent*) {
         if (ev->button > 0 && ev->button < 31) {
           w->buttons = w->buttons | (1 << ev->button);
         }
-        var near: bool = ev->x - w->last_click_x < 4.0 && w->last_click_x - ev->x < 4.0 && ev->y - w->last_click_y < 4.0 && w->last_click_y - ev->y < 4.0;
-        if (ev->button == w->last_click_button && ev->time_us - w->last_click_us < g_window.double_click_us && near) {
+        var near: bool = ev->x - w->last_click_x < 4.0 && w->last_click_x - ev->x < 4.0 &&
+            ev->y - w->last_click_y < 4.0 && w->last_click_y - ev->y < 4.0;
+        if (ev->button == w->last_click_button &&
+            ev->time_us - w->last_click_us < g_window.double_click_us && near) {
           w->clicks = w->clicks + 1;
           if (w->clicks > 3) {
             w->clicks = 1;
@@ -694,7 +699,8 @@ export fn window_uri_list_to_paths(s: uint8*, n: int64, out: uint8*) -> int64 {
     if (b <= a || s[a] == (uint8)35) {
       continue;
     }
-    var file: bool = b - a >= 7 && s[a] == (uint8)102 && s[a + 1] == (uint8)105 && s[a + 2] == (uint8)108 && s[a + 3] == (uint8)101 && s[a + 4] == (uint8)58;
+    var file: bool = b - a >= 7 && s[a] == (uint8)102 && s[a + 1] == (uint8)105 &&
+        s[a + 2] == (uint8)108 && s[a + 3] == (uint8)101 && s[a + 4] == (uint8)58;
     if (file) {
       // skip "file:" and "//host"
       a = a + 5;
@@ -712,7 +718,8 @@ export fn window_uri_list_to_paths(s: uint8*, n: int64, out: uint8*) -> int64 {
     var k: int64 = a;
     while (k < b) {
       var c: int64 = (int64)s[k];
-      if (file && c == 37 && k + 2 < b && hexval((int64)s[k + 1]) >= 0 && hexval((int64)s[k + 2]) >= 0) {
+      if (file && c == 37 && k + 2 < b && hexval((int64)s[k + 1]) >= 0 &&
+          hexval((int64)s[k + 2]) >= 0) {
         out[o] = (uint8)(hexval((int64)s[k + 1]) * 16 + hexval((int64)s[k + 2]));
         k = k + 3;
       } else {
@@ -805,7 +812,14 @@ fn premul_row(d: uint32*, s: uint32*, n: int64) {
 }
 
 /// RGBA rows to packed BGRA, premultiplied by alpha when asked
-export fn window_to_bgra(dst: uint8*, src: uint8*, stride: int64, w: int64, rows: int64, premultiply: bool) {
+export fn window_to_bgra(
+  dst: uint8*,
+  src: uint8*,
+  stride: int64,
+  w: int64,
+  rows: int64,
+  premultiply: bool
+) {
   for j: int64 in 0..rows {
     var s: uint32* = (uint32*)&src[j * stride];
     var d: uint32* = (uint32*)&dst[j * w * 4];

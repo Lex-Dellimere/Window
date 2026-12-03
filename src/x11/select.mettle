@@ -76,12 +76,21 @@ fn serve(e: uint8*) {
     a[4] = g_x11.a_text_plain_utf8;
     window_x11_set_atoms(requestor, prop, &a[0], 5);
     answer = prop;
-  } else if (owned && (target == g_x11.a_utf8 || target == g_x11.a_text || target == g_x11.a_text_plain_utf8)) {
+  } else if (owned && (target == g_x11.a_utf8 || target == g_x11.a_text ||
+      target == g_x11.a_text_plain_utf8)) {
     var ty: int64 = g_x11.a_utf8;
     if (target == g_x11.a_text_plain_utf8) {
       ty = target;
     }
-    window_x11_change_property(requestor, prop, ty, 8, g_x11.clip, fit(g_x11.clip, g_x11.clip_len), 0);
+    window_x11_change_property(
+      requestor,
+      prop,
+      ty,
+      8,
+      g_x11.clip,
+      fit(g_x11.clip, g_x11.clip_len),
+      0
+    );
     answer = prop;
   } else if (owned && target == 31) {
     var ln: int64 = 0;
@@ -190,10 +199,12 @@ fn wait_for(code: int64, target: int64, prop: int64, e: uint8*) -> bool {
       var p: uint8* = &g_x11.rq[at];
       var t: int64 = (int64)p[0] & 127;
       var hit: bool = false;
-      if (code == 31 && t == 31 && window_rd32(p, 8) == g_x11.helper && window_rd32(p, 16) == target) {
+      if (code == 31 && t == 31 && window_rd32(p, 8) == g_x11.helper &&
+          window_rd32(p, 16) == target) {
         hit = true;
       }
-      if (code == 28 && t == 28 && window_rd32(p, 4) == g_x11.helper && window_rd32(p, 8) == prop && p[16] == (uint8)0) {
+      if (code == 28 && t == 28 && window_rd32(p, 4) == g_x11.helper && window_rd32(p, 8) == prop &&
+          p[16] == (uint8)0) {
         hit = true;
       }
       if (hit) {
@@ -226,7 +237,8 @@ fn read_incr(prop: int64, out: WindowBytes*, ptype: int64*) -> bool {
     guard = guard + 1;
     var c: WindowBytes;
     var fmt: int64 = 0;
-    if (!wait_for(28, 0, prop, &e[0]) || !window_x11_get_property(g_x11.helper, prop, true, &c, ptype, &fmt)) {
+    if (!wait_for(28, 0, prop, &e[0]) ||
+        !window_x11_get_property(g_x11.helper, prop, true, &c, ptype, &fmt)) {
       free(out->data);
       out->data = (uint8*)0;
       return false;
@@ -387,7 +399,17 @@ fn finish(accepted: bool) {
     action = g_x11.a_xdnd_copy;
   }
   if (g_dnd_win != 0 && g_dnd_source != 0) {
-    window_x11_client_message(g_dnd_source, g_dnd_source, g_x11.a_xdnd_finished, dnd_win(g_dnd_win), flag, action, 0, 0, 0);
+    window_x11_client_message(
+      g_dnd_source,
+      g_dnd_source,
+      g_x11.a_xdnd_finished,
+      dnd_win(g_dnd_win),
+      flag,
+      action,
+      0,
+      0,
+      0
+    );
   }
   g_dnd_source = 0;
   g_dnd_type = 0;

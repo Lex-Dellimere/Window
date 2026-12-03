@@ -190,7 +190,8 @@ fn display_override_is_x11() -> bool {
     return false;
   }
   var c: uint8 = g_window.display_name[0];
-  return c == (uint8)58 || (g_window.display_len > 5 && c == (uint8)117 && g_window.display_name[4] == (uint8)58);
+  return c == (uint8)58 || (g_window.display_len > 5 && c == (uint8)117 &&
+      g_window.display_name[4] == (uint8)58);
 }
 
 // WAYLAND_DISPLAY or the window_set_display name, under XDG_RUNTIME_DIR unless
@@ -551,7 +552,13 @@ export fn window_plat_set_icon(w: Window*, rgba: uint8*, width: int32, height: i
   }
 }
 
-export fn window_plat_blit(w: Window*, rgba: uint8*, width: int32, height: int32, stride: int32) -> bool {
+export fn window_plat_blit(
+  w: Window*,
+  rgba: uint8*,
+  width: int32,
+  height: int32,
+  stride: int32
+) -> bool {
   if (is_x11()) {
     return window_x11_blit(w, rgba, width, height, stride);
   }
@@ -608,7 +615,14 @@ export fn window_plat_set_cursor(w: Window*, shape: int32) {
   }
 }
 
-export fn window_plat_set_cursor_image(w: Window*, rgba: uint8*, width: int32, height: int32, hx: int32, hy: int32) -> bool {
+export fn window_plat_set_cursor_image(
+  w: Window*,
+  rgba: uint8*,
+  width: int32,
+  height: int32,
+  hx: int32,
+  hy: int32
+) -> bool {
   if (is_x11()) {
     return window_x11_set_cursor_image(w, rgba, width, height, hx, hy);
   }

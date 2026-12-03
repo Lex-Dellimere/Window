@@ -89,7 +89,10 @@ export fn window_x11_ext_init() {
           break;
         }
         var direct: bool = p5[o + 4] == (uint8)1 && p5[o + 5] == (uint8)32;
-        var argb: bool = window_rd16(p5, o + 8) == 16 && window_rd16(p5, o + 10) == 255 && window_rd16(p5, o + 12) == 8 && window_rd16(p5, o + 14) == 255 && window_rd16(p5, o + 16) == 0 && window_rd16(p5, o + 18) == 255 && window_rd16(p5, o + 20) == 24 && window_rd16(p5, o + 22) == 255;
+        var argb: bool = window_rd16(p5, o + 8) == 16 && window_rd16(p5, o + 10) == 255 &&
+            window_rd16(p5, o + 12) == 8 && window_rd16(p5, o + 14) == 255 &&
+            window_rd16(p5, o + 16) == 0 && window_rd16(p5, o + 18) == 255 &&
+            window_rd16(p5, o + 20) == 24 && window_rd16(p5, o + 22) == 255;
         if (direct && argb) {
           g_x11.argb_format = window_rd32(p5, o);
           break;
@@ -300,7 +303,7 @@ export fn window_x11_refresh_monitors() {
         if ((flags & 32) != 0) {                         // DoubleScan
           vt = vt * 2;
         }
-        if ((flags & 16) != 0) {                         // Interlace
+        if ((flags & 16) != 0) {                         // interlace
           vt = vt / 2;
         }
         if (ht > 0 && vt > 0) {
@@ -395,7 +398,16 @@ export fn window_x11_generic_event(e: uint8*) {
   }
 }
 
-export fn window_x11_put_image(drawable: int64, gc: int64, depth: int64, rgba: uint8*, iw: int32, ih: int32, stride: int32, premultiply: bool) {
+export fn window_x11_put_image(
+  drawable: int64,
+  gc: int64,
+  depth: int64,
+  rgba: uint8*,
+  iw: int32,
+  ih: int32,
+  stride: int32,
+  premultiply: bool
+) {
   var row_bytes: int64 = (int64)iw * 4;
   var max_rows: int64 = (g_x11.max_req * 4 - 24) / row_bytes;
   if (max_rows < 1) {
@@ -493,7 +505,16 @@ fn shm_reserve(size: int64) -> bool {
 
 /// sends RGBA rows to a drawable with ShmPutImage
 /// false when MIT-SHM is missing or refused, then use window_x11_put_image
-export fn window_x11_shm_put(drawable: int64, gc: int64, depth: int64, rgba: uint8*, iw: int32, ih: int32, stride: int32, premultiply: bool) -> bool {
+export fn window_x11_shm_put(
+  drawable: int64,
+  gc: int64,
+  depth: int64,
+  rgba: uint8*,
+  iw: int32,
+  ih: int32,
+  stride: int32,
+  premultiply: bool
+) -> bool {
   if (!g_x11.shm_ok || g_x11.dead) {
     return false;
   }
@@ -534,7 +555,13 @@ export fn window_x11_create_gc(drawable: int64) -> int64 {
 }
 
 /// a cursor from RGBA pixels, 0 without RENDER
-export fn window_x11_render_cursor(rgba: uint8*, cw: int32, ch: int32, hx: int32, hy: int32) -> int64 {
+export fn window_x11_render_cursor(
+  rgba: uint8*,
+  cw: int32,
+  ch: int32,
+  hx: int32,
+  hy: int32
+) -> int64 {
   if (!g_x11.render_ok) {
     return 0;
   }

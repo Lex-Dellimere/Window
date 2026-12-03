@@ -204,7 +204,8 @@ struct Lexer {
 }
 
 fn is_ident(c: uint8) -> bool {
-  return (c >= (uint8)48 && c <= (uint8)57) || (c >= (uint8)65 && c <= (uint8)90) || (c >= (uint8)97 && c <= (uint8)122) || c == (uint8)95;
+  return (c >= (uint8)48 && c <= (uint8)57) || (c >= (uint8)65 && c <= (uint8)90) ||
+      (c >= (uint8)97 && c <= (uint8)122) || c == (uint8)95;
 }
 
 fn next(l: Lexer*) {
@@ -302,7 +303,7 @@ fn word(l: Lexer*, w: string) -> bool {
   return true;
 }
 
-// skips to the ';' that ends the statement at this depth
+// skips to the ', ' that ends the statement at this depth
 fn skip_stmt(l: Lexer*) {
   var depth: int32 = 0;
   while (l->kind != T_END) {
@@ -774,7 +775,7 @@ fn real_mod(l: Lexer*) -> int32 {
   return b;
 }
 
-// modifier_map Mod2 { <NMLK>, Num_Lock };
+// modifier_map Mod2 { <NMLK>, Num_Lock }
 fn parse_modmap(l: Lexer*, map: WindowXkbMap*, names: KeyNames*) {
   var bitv: int32 = real_mod(l);
   next(l);
@@ -849,7 +850,8 @@ export fn window_xkb_parse(text: uint8*, n: int64, map: WindowXkbMap*) -> bool {
   var guard: int64 = 0;
   while (l.kind != T_END && guard < 1000000) {
     guard = guard + 1;
-    if (word(&l, "xkb_keycodes") || word(&l, "xkb_types") || word(&l, "xkb_symbols") || word(&l, "xkb_compatibility") || word(&l, "xkb_compat") || word(&l, "xkb_geometry")) {
+    if (word(&l, "xkb_keycodes") || word(&l, "xkb_types") || word(&l, "xkb_symbols") ||
+        word(&l, "xkb_compatibility") || word(&l, "xkb_compat") || word(&l, "xkb_geometry")) {
       var which: int32 = 0;
       if (word(&l, "xkb_keycodes")) {
         which = 1;

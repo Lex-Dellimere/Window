@@ -1,5 +1,5 @@
-// times the hot paths, run it from a release build with a display such as ":97" to time opening a window
-//   mbuild build -r && build/linux/release/bench [DISPLAY]
+// times the hot paths, run it from a release build with a display such as ":97" to time opening a
+// window mbuild build -r && build/linux/release/bench [DISPLAY]
 import "std/io";
 import "std/mem";
 import "std/conv";

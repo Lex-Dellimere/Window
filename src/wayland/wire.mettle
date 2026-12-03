@@ -454,7 +454,8 @@ export fn window_wl_read(timeout_ms: int64) -> bool {
   msg[4] = (int64)&cbuf[0];
   msg[5] = 512;
   msg[6] = 0;
-  var r: int64 = syscall(47, g_wl.fd, &msg[0], 0x40000000 | 0x40); // recvmsg with MSG_CMSG_CLOEXEC and MSG_DONTWAIT
+  // recvmsg with MSG_CMSG_CLOEXEC and MSG_DONTWAIT
+  var r: int64 = syscall(47, g_wl.fd, &msg[0], 0x40000000 | 0x40);
   if (r == -11 || r == -4) {
     return true;
   }

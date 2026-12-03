@@ -57,30 +57,52 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   var h: int64 = n.hwnd;
 
   window_w32_PostMessageW(h, 256, 0x41, (0x1E << 16) | 1);              // WM_KEYDOWN of 'A'
-  check(wait_kind(w, WINDOW_EV_KEY_DOWN, 1000, &ev) && ev.key == WINDOW_KEY_A && ev.scancode == WINDOW_KEY_A, "key A down");
-  check(wait_kind(w, WINDOW_EV_TEXT, 1000, &ev) && ev.text[0] == (uint8)97, "text a from TranslateMessage");
-  window_w32_PostMessageW(h, 258, 0xD83D, 1);                           // the surrogate pair of U+1F600
+  check(
+    wait_kind(w, WINDOW_EV_KEY_DOWN, 1000, &ev) && ev.key == WINDOW_KEY_A &&
+    ev.scancode == WINDOW_KEY_A,
+    "key A down"
+  );
+  check(
+    wait_kind(w, WINDOW_EV_TEXT, 1000, &ev) && ev.text[0] == (uint8)97,
+    "text a from TranslateMessage"
+  );
+  window_w32_PostMessageW(h, 258, 0xD83D, 1);  // the surrogate pair of U+1F600
   window_w32_PostMessageW(h, 258, 0xDE00, 1);
   var got_pair: bool = wait_kind(w, WINDOW_EV_TEXT, 1000, &ev);
   check(got_pair && ev.text_len == 4 && ev.text[0] == (uint8)0xF0, "surrogate pair to UTF-8");
   window_w32_PostMessageW(h, 257, 0x41, (0x1E << 16) | 0xC0000001);     // WM_KEYUP
   check(wait_kind(w, WINDOW_EV_KEY_UP, 1000, &ev) && ev.scancode == WINDOW_KEY_A, "key A up");
   window_w32_PostMessageW(h, 256, 0x25, (0x4B << 16) | (1 << 24) | 1);  // the extended Left arrow
-  check(wait_kind(w, WINDOW_EV_KEY_DOWN, 1000, &ev) && ev.scancode == WINDOW_KEY_LEFT, "extended scancode: Left");
+  check(
+    wait_kind(w, WINDOW_EV_KEY_DOWN, 1000, &ev) && ev.scancode == WINDOW_KEY_LEFT,
+    "extended scancode: Left"
+  );
 
   window_w32_PostMessageW(h, 512, 0, 10 | (20 << 16));                  // WM_MOUSEMOVE
-  check(wait_kind(w, WINDOW_EV_MOUSE_MOVE, 1000, &ev) && ev.x == 10.0 && ev.y == 20.0, "mouse move");
+  check(
+    wait_kind(w, WINDOW_EV_MOUSE_MOVE, 1000, &ev) && ev.x == 10.0 && ev.y == 20.0,
+    "mouse move"
+  );
   window_w32_PostMessageW(h, 513, 1, 10 | (20 << 16));                  // WM_LBUTTONDOWN
-  check(wait_kind(w, WINDOW_EV_MOUSE_DOWN, 1000, &ev) && ev.button == WINDOW_BUTTON_LEFT, "left down");
+  check(
+    wait_kind(w, WINDOW_EV_MOUSE_DOWN, 1000, &ev) && ev.button == WINDOW_BUTTON_LEFT,
+    "left down"
+  );
   window_w32_PostMessageW(h, 514, 0, 10 | (20 << 16));
   window_w32_PostMessageW(h, 523, (int64)1 << 16, 10 | (20 << 16));     // WM_XBUTTONDOWN of X1
-  check(wait_kind(w, WINDOW_EV_MOUSE_DOWN, 1000, &ev) && ev.button == WINDOW_BUTTON_X1, "X1 button");
+  check(
+    wait_kind(w, WINDOW_EV_MOUSE_DOWN, 1000, &ev) && ev.button == WINDOW_BUTTON_X1,
+    "X1 button"
+  );
   window_w32_PostMessageW(h, 524, (int64)1 << 16, 10 | (20 << 16));
-  window_w32_PostMessageW(h, 522, (int64)120 << 16, 0);                 // WM_MOUSEWHEEL, one notch away
+  window_w32_PostMessageW(h, 522, (int64)120 << 16, 0);  // WM_MOUSEWHEEL, one notch away
   check(wait_kind(w, WINDOW_EV_SCROLL, 1000, &ev) && ev.dy == 1.0, "wheel");
 
   window_set_size(w, 400, 300);
-  check(wait_kind(w, WINDOW_EV_RESIZE, 2000, &ev) && ev.fb_w == 400 && ev.fb_h == 300, "resize to 400x300");
+  check(
+    wait_kind(w, WINDOW_EV_RESIZE, 2000, &ev) && ev.fb_w == 400 && ev.fb_h == 300,
+    "resize to 400x300"
+  );
   window_set_title(w, "renamed");
   window_clipboard_set(w, "grüße ✓");
   var c: string = window_clipboard_get(w);
@@ -99,7 +121,10 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   px[3] = (uint8)40;
   check(window_blit(w, px, 400, 300, 1600), "blit");
   var kept: uint8* = ((WindowW32Win*)w->plat)->px;
-  check(kept[0] == (uint8)30 && kept[1] == (uint8)20 && kept[2] == (uint8)10 && kept[3] == (uint8)40, "blit keeps BGRA for WM_PAINT");
+  check(
+    kept[0] == (uint8)30 && kept[1] == (uint8)20 && kept[2] == (uint8)10 && kept[3] == (uint8)40,
+    "blit keeps BGRA for WM_PAINT"
+  );
   window_set_icon(w, px, 16, 16);
   check(window_set_cursor_image(w, px, 16, 16, 1, 1), "image cursor");
   free(px);
@@ -111,9 +136,15 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
   window_set_fullscreen(w, WINDOW_FULLSCREEN, 0);
   var mon: WindowMonitor;
   window_monitor(0, &mon);
-  check(wait_kind(w, WINDOW_EV_RESIZE, 2000, &ev) && ev.fb_w == mon.w && ev.fb_h == mon.h, "fullscreen covers the monitor");
+  check(
+    wait_kind(w, WINDOW_EV_RESIZE, 2000, &ev) && ev.fb_w == mon.w && ev.fb_h == mon.h,
+    "fullscreen covers the monitor"
+  );
   window_set_fullscreen(w, WINDOW_WINDOWED, -1);
-  check(wait_kind(w, WINDOW_EV_RESIZE, 2000, &ev) && ev.fb_w == 400 && ev.fb_h == 300, "back to windowed");
+  check(
+    wait_kind(w, WINDOW_EV_RESIZE, 2000, &ev) && ev.fb_w == 400 && ev.fb_h == 300,
+    "back to windowed"
+  );
 
   var p1: string = "C:\\tmp\\a b.txt";
   var p2: string = "C:\\données.txt";
@@ -151,7 +182,10 @@ export fn test_main(argc: int32, argv: cstring*) -> int32 {
     paths.chars = ev.data;
     paths.length = (uint64)ev.data_len;
   }
-  check(got_drop && paths == "C:\\tmp\\a b.txt\nC:\\données.txt" && ev.x == 30.0 && ev.y == 40.0, "dropped files ({paths})");
+  check(
+    got_drop && paths == "C:\\tmp\\a b.txt\nC:\\données.txt" && ev.x == 30.0 && ev.y == 40.0,
+    "dropped files ({paths})"
+  );
 
   window_wake();
   check(wait_kind((Window*)0, WINDOW_EV_WAKE, 1000, &ev), "wake");

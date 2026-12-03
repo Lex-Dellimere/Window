@@ -370,7 +370,7 @@ fn open_node(n: int32) {
     path[16 + k] = digits[nd - 1 - k];
   }
   path[16 + nd] = (uint8)0;
-  var fd: int64 = syscall(2, &path[0], 2 | 0x800 | 0x80000, 0);      // O_RDWR, O_NONBLOCK, O_CLOEXEC
+  var fd: int64 = syscall(2, &path[0], 2 | 0x800 | 0x80000, 0);  // O_RDWR, O_NONBLOCK, O_CLOEXEC
   if (fd < 0) {
     fd = syscall(2, &path[0], 0x800 | 0x80000, 0);
   }
@@ -451,7 +451,7 @@ export fn window_pad_plat_init() {
     dir[k] = s.chars[k];
   }
   dir[10] = (uint8)0;
-  g_inotify = syscall(294, 0x800 | 0x80000);                         // inotify_init1, NONBLOCK and CLOEXEC
+  g_inotify = syscall(294, 0x800 | 0x80000);  // inotify_init1, NONBLOCK and CLOEXEC
   if (g_inotify >= 0) {
     if (syscall(254, g_inotify, &dir[0], 0x100 | 0x4 | 0x200) < 0) {
       syscall(3, g_inotify);

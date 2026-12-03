@@ -1,11 +1,12 @@
-// one pad model in the W3C standard gamepad layout, mapped by SDL_GameControllerDB or the Linux gamepad spec
+// one pad model in the W3C standard gamepad layout, mapped by SDL_GameControllerDB or the Linux
+// gamepad spec
 import "std/mem";
 import "../core/types.mettle";
 import "evdev.mettle" if linux;
 import "xinput.mettle" if windows;
 
 // buttons in SDL3 order
-export const WINDOW_PAD_SOUTH = 0;           // A on Xbox, Cross on PlayStation
+export const WINDOW_PAD_SOUTH = 0;           // a on Xbox, Cross on PlayStation
 export const WINDOW_PAD_EAST = 1;            // B or Circle
 export const WINDOW_PAD_WEST = 2;            // X or Square
 export const WINDOW_PAD_NORTH = 3;           // Y or Triangle
@@ -325,9 +326,8 @@ fn parse_line(s: uint8*, n: int64, out: PadMapping*, platform_ok: bool*) -> bool
   return fields > 0;
 }
 
-/// adds SDL_GameControllerDB mappings, one a line, # for comments, skipping
-/// other platforms, and returns how many it added
-/// connected pads pick up a new mapping at once
+/// adds SDL_GameControllerDB mappings, one a line, # for comments, skipping other platforms.
+/// returns how many it added. connected pads pick up a new mapping at once.
 export fn window_gamepad_add_mappings(text: string) -> int32 {
   var s: uint8* = text.chars;
   var n: int64 = (int64)text.length;

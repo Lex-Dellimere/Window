@@ -30,7 +30,10 @@ fn main() -> int32 {
   check(sym(us, 10, 0) == 0x31 && sym(us, 10, 1) == 0x21, "us: 1 and !");
   check(sym(us, 10, 2) == 0x31, "us: caps does not shift digits");
   check(sym(us, 36, 0) == 0xFF0D, "us: Return");
-  check(sym(us, 87, 16) == 0xFFB1 && sym(us, 87, 0) == 0xFF9C, "us: keypad 1 with and without NumLock");
+  check(
+    sym(us, 87, 16) == 0xFFB1 && sym(us, 87, 0) == 0xFF9C,
+    "us: keypad 1 with and without NumLock"
+  );
   check(sym(us, 50, 0) == 0xFFE1, "us: Shift_L");
   check(window_xkb_base(us, 38, 0) == 0x61, "us: base a");
   check((window_xkb_mods(us, 8) & WINDOW_MOD_ALT) != 0, "us: Mod1 is Alt");

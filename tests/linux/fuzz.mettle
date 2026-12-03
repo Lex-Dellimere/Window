@@ -108,7 +108,8 @@ fn fuzz_wayland(rounds: int32) {
   var ids: int64[40];
   for k in 1..38 {
     var data: rawptr = (rawptr)0;
-    if (k == WL_SURFACE || k == WL_XDG_SURFACE || k == WL_XDG_TOPLEVEL || k == WL_FRACTIONAL || k == WL_ACTIVATION_TOKEN) {
+    if (k == WL_SURFACE || k == WL_XDG_SURFACE || k == WL_XDG_TOPLEVEL || k == WL_FRACTIONAL ||
+        k == WL_ACTIVATION_TOKEN) {
       data = (rawptr)w;
     }
     ids[k] = window_wl_new_id((int32)k, data);

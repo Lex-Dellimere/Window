@@ -27,7 +27,7 @@ struct WlOutput {
 struct WlOffer {
   id: int64;
   uri: bool;
-  utf8: bool;                // text/plain;charset=utf-8
+  utf8: bool;                // text/plain. charset=utf-8
   utf8_string: bool;         // UTF8_STRING
   plain: bool;               // text/plain
 }
@@ -783,7 +783,7 @@ fn pointer_event(op: int64, a: WindowWlArgs*) {
       }
     }
     case 5: { flush_scroll(); }                                      // frame
-    case 8: {                                                        // axis_discrete, versions 5 to 7
+    case 8: {  // axis_discrete, versions 5 to 7
       var axis2: int64 = window_wl_arg_u32(a);
       var d: int64 = window_wl_arg_i32(a);
       if (g_s.seat_v >= 8) {
@@ -839,7 +839,8 @@ fn flush_scroll() {
 
 fn is_modifier_key(code: int64) -> bool {
   var k: int32 = window_evdev_to_key(code);
-  return (k >= WINDOW_KEY_LEFT_CTRL && k <= WINDOW_KEY_RIGHT_SUPER) || k == WINDOW_KEY_CAPS_LOCK || k == WINDOW_KEY_NUM_LOCK || k == WINDOW_KEY_SCROLL_LOCK;
+  return (k >= WINDOW_KEY_LEFT_CTRL && k <= WINDOW_KEY_RIGHT_SUPER) || k == WINDOW_KEY_CAPS_LOCK ||
+      k == WINDOW_KEY_NUM_LOCK || k == WINDOW_KEY_SCROLL_LOCK;
 }
 
 fn key_event(w: Window*, code: int64, down: bool, repeat: bool) {
@@ -1428,7 +1429,7 @@ fn offer_event(id: int64, op: int64, a: WindowWlArgs*) {
 }
 
 fn source_event(id: int64, op: int64, a: WindowWlArgs*) {
-  if (op == 1) {                                                     // send with a mime type and an fd
+  if (op == 1) {  // send with a mime type and an fd
     var p: uint8* = (uint8*)0;
     var n: int64 = 0;
     window_wl_arg_str(a, &p, &n);
@@ -1853,7 +1854,7 @@ export fn window_wl_create(w: Window*, cfg: WindowConfig*) -> bool {
     set_fs(w, true, cfg->monitor);
   }
   if (cfg->visible) {
-    req(x->surface, 6);                                               // the first commit, with no buffer
+    req(x->surface, 6);  // the first commit, with no buffer
     var deadline: int64 = window_now_us() + 2000000;
     while (!x->configured && !g_wl.dead && window_now_us() < deadline) {
       window_wl_read(50);
@@ -2123,7 +2124,14 @@ export fn window_wl_set_cursor(w: Window*, shape: int32) {
   apply_cursor(w);
 }
 
-export fn window_wl_set_cursor_image(w: Window*, rgba: uint8*, cw: int32, ch: int32, hx: int32, hy: int32) -> bool {
+export fn window_wl_set_cursor_image(
+  w: Window*,
+  rgba: uint8*,
+  cw: int32,
+  ch: int32,
+  hx: int32,
+  hy: int32
+) -> bool {
   var x: WindowWlWin* = ww(w);
   if (x->cursor_surface == 0) {
     x->cursor_surface = window_wl_new_id(WL_SURFACE, (rawptr)0);

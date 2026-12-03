@@ -126,7 +126,11 @@ fn main() -> int32 {
 
   window_push_codepoint(w, (uint32)0, 0xFE51, 0);      // dead_acute
   window_push_codepoint(w, (uint32)101, 101, 0);        // e, giving é
-  check(window_poll(&ev) && ev.kind == WINDOW_EV_TEXT && ev.text_len == 2 && ev.text[0] == (uint8)0xC3 && ev.text[1] == (uint8)0xA9, "dead acute + e = é");
+  check(
+    window_poll(&ev) && ev.kind == WINDOW_EV_TEXT && ev.text_len == 2 &&
+    ev.text[0] == (uint8)0xC3 && ev.text[1] == (uint8)0xA9,
+    "dead acute + e = é"
+  );
   var bad: uint8[4] = [0x41, 0xE2, 0x82, 0x28];
   check(window_utf8_valid_prefix(&bad[0], 4) == 1, "utf8 prefix stops at a bad sequence");
   check(window_keysym_to_ucs(0x20AC) == (uint32)0x20AC, "euro keysym");
